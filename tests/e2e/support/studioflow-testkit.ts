@@ -173,7 +173,7 @@ export class StudioFlowTestKit {
   private readonly trackedBookingIds = new Set<string>();
 
   constructor(testInfo: TestInfo) {
-    this.prefix = slugify(`e2e-${testInfo.title}-${randomUUID().slice(0, 8)}`);
+    this.prefix = slugify(`e2e-${testInfo.title.slice(0, 30)}-${randomUUID().slice(0, 8)}`);
   }
 
   addDays(baseDate: Date, days: number) {

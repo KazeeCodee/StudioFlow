@@ -82,7 +82,7 @@ test("miembro reserva un espacio y consume cupos", async ({ page }, testInfo) =>
     await expect(page.getByRole("cell", { name: space.name })).toBeVisible({
       timeout: 20_000,
     });
-    await expect(page.getByRole("cell", { name: "confirmed" })).toBeVisible({
+    await expect(page.getByRole("cell", { name: "Confirmada" })).toBeVisible({
       timeout: 20_000,
     });
   } finally {
@@ -209,6 +209,32 @@ test("admin registra una renovacion manual y reinicia cupos del plan", async ({ 
     expect(renewal?.amountReceived).toBe("25000.00");
     expect(renewal?.paymentMethod).toBe("bank_transfer");
     expect(renewal?.externalReference).toBe("E2E-TRX-9001");
+  } finally {
+    await kit.cleanup();
+  }
+});
+
+test("en móvil un operador navega, busca y puede cerrar sesión", async ({ page }, testInfo) => {
+  const kit = await createStudioFlowTestKit(testInfo);
+  try {
+    const operator = await kit.createStaffUser({ role: "operator" });
+    await page.setViewportSize({ width: 375, height: 812 });
+    await kit.login(page, operator.email, operator.password);
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/admin$/);
+    await page.getByRole("button", { name: "Abrir menú" }).click();
+    const menu = page.getByRole("dialog");
+    await expect(menu.getByRole("link", { name: "Equipo" })).toHaveCount(0);
+    await menu.getByRole("link", { name: "Reservas" }).click();
+    await expect(page).toHaveURL(/\/admin\/bookings$/);
+    const search = page.getByRole("searchbox", { name: "Buscar reservas" });
+    await search.fill("sin-resultados-" + kit.prefix.slice(-8));
+    await search.press("Enter");
+    await expect(page.getByText(/No se encontraron reservas/)).toBeVisible();
+    await page.goto("/admin/users");
+    await expect(page).toHaveURL(/\/admin$/);
+    await page.getByRole("button", { name: "Cerrar sesión" }).click();
+    await expect(page).toHaveURL(/\/login$/);
   } finally {
     await kit.cleanup();
   }

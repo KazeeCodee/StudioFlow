@@ -106,6 +106,21 @@ export function validateE2EEnvironment(values: EnvironmentValues): E2EEnvironmen
     throw new Error("E2E staging project ref must not equal production.");
   }
 
+  if (expectedRef === "local-ci") {
+    // Isolated GitHub runner, with no hosted project credentials.
+    if (values.CI !== "true" ||
+        values.GITHUB_ACTIONS !== "true" ||
+        values.NEXT_PUBLIC_SUPABASE_URL !== "http://127.0.0.1:54321" ||
+        values.DATABASE_URL !== "postgresql://postgres:postgres@127.0.0.1:54322/postgres" ||
+        values.REDIS_URL !== "redis://127.0.0.1:6379" ||
+        values.APP_URL !== "http://127.0.0.1:3000" ||
+        values.E2E_BASE_URL !== values.APP_URL ||
+        values.EMAIL_TRANSPORT_MODE !== "log") {
+      throw new Error("Local CI requires isolated loopback services.");
+    }
+    return { ...values, values: { ...values } } as E2EEnvironment;
+  }
+
   const apiRef = getSupabaseApiProjectRef(values.NEXT_PUBLIC_SUPABASE_URL);
   if (apiRef === productionRef) {
     throw new Error("E2E Supabase URL points to production.");

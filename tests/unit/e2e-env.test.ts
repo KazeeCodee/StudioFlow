@@ -41,6 +41,23 @@ describe("validateE2EEnvironment", () => {
     );
   });
 
+  it("permite los servicios locales sólo en CI y rechaza destinos externos", () => {
+    const local = {
+      ...validEnvironment(), CI: "true", GITHUB_ACTIONS: "true",
+      E2E_EXPECTED_SUPABASE_PROJECT_REF: "local-ci",
+      NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
+      DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:54322/postgres",
+      REDIS_URL: "redis://127.0.0.1:6379",
+      APP_URL: "http://127.0.0.1:3000",
+      E2E_BASE_URL: "http://127.0.0.1:3000",
+      EMAIL_TRANSPORT_MODE: "log",
+    };
+    expect(validateE2EEnvironment(local).DATABASE_URL).toBe(local.DATABASE_URL);
+    for (const key of ["DATABASE_URL", "NEXT_PUBLIC_SUPABASE_URL", "E2E_BASE_URL", "CI", "REDIS_URL"]) {
+      expect(() => validateE2EEnvironment({ ...local, [key]: "external" })).toThrow(/loopback/);
+    }
+  });
+
   it("rechaza mutaciones sin opt-in explicito", () => {
     expect(() =>
       validateE2EEnvironment({
@@ -88,7 +105,7 @@ describe("loadE2EEnvironment", () => {
       `NEXT_PUBLIC_SUPABASE_URL=https://${productionRef}.supabase.co`,
     );
 
-    const loaded = loadE2EEnvironment({ cwd: directory, processEnv: {} });
+    const loaded = loadE2EEnvironment({ cwd: directory, processEnv: { NODE_ENV: "test" } });
 
     expect(loaded.NEXT_PUBLIC_SUPABASE_URL).toBe(
       `https://${stagingRef}.supabase.co`,
