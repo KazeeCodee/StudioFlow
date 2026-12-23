@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db";
@@ -36,7 +37,7 @@ export async function getProfileByUserId(userId: string) {
   return profile ?? null;
 }
 
-export async function getCurrentAuthContext(): Promise<AuthContext | null> {
+export const getCurrentAuthContext = cache(async (): Promise<AuthContext | null> => {
   const user = await getCurrentAuthUser();
 
   if (!user) {
@@ -53,7 +54,7 @@ export async function getCurrentAuthContext(): Promise<AuthContext | null> {
     user,
     profile,
   };
-}
+});
 
 export async function requireAuthenticatedContext() {
   const context = await getCurrentAuthContext();

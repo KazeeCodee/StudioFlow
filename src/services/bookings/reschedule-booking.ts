@@ -1,3 +1,5 @@
+import { assertPlanEligibility } from "@/services/bookings/plan-eligibility";
+import { FormFeedbackError } from "@/lib/form-action-state";
 import { and, eq, gte } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import {
@@ -51,30 +53,46 @@ export async function rescheduleBooking(
       const booking = await getBookingForReschedule(input.bookingId, tx);
 
       if (!booking) {
-        throw new Error("La reserva no existe.");
+        throw new FormFeedbackError("La reserva no existe.");
       }
 
       if (
         actor.role === "member" &&
         (!booking.memberProfileId || booking.memberProfileId !== actor.id)
       ) {
-        throw new Error("No podés reprogramar reservas de otro miembro.");
+        throw new FormFeedbackError("No podés reprogramar reservas de otro miembro.");
       }
 
       if (booking.status !== "confirmed") {
-        throw new Error("Solo se pueden reprogramar reservas confirmadas.");
+        throw new FormFeedbackError("Solo se pueden reprogramar reservas confirmadas.");
       }
 
       if (booking.startsAt <= new Date()) {
-        throw new Error("Solo se pueden reprogramar reservas futuras.");
+        throw new FormFeedbackError("Solo se pueden reprogramar reservas futuras.");
       }
 
       if (!booking.memberPlanId) {
-        throw new Error("La reserva no tiene un plan asociado para recalcular cupos.");
+        throw new FormFeedbackError("La reserva no tiene un plan asociado para recalcular cupos.");
       }
 
       await lockBookingSpace(tx, booking.spaceId);
       await lockMemberPlan(tx, booking.memberPlanId);
+
+      // The first read identifies the locks. Balances may have changed while waiting.
+      const current = await getBookingForReschedule(input.bookingId, tx);
+      if (!current || current.memberPlanStatus !== "active" || current.memberStatus !== "active" ||
+          !current.planStartsAt || !current.planEndsAt) {
+        throw new FormFeedbackError("El miembro y su plan deben estar activos para reprogramar.");
+      }
+      await assertPlanEligibility(tx, {
+        startsAt: current.planStartsAt,
+        endsAt: current.planEndsAt,
+        maxBookingsPerDay: current.maxBookingsPerDay,
+        maxBookingsPerWeek: current.maxBookingsPerWeek,
+      }, current.memberId, startsAt, endsAt, current.id);
+      if (startsAt.getTime() === current.startsAt.getTime() && endsAt.getTime() === current.endsAt.getTime()) {
+        throw new FormFeedbackError("Elegí un horario diferente al actual.");
+      }
 
       const [space, settings] = await Promise.all([
         getSpaceBookingContext(booking.spaceId, tx),
@@ -82,15 +100,15 @@ export async function rescheduleBooking(
       ]);
 
       if (!space) {
-        throw new Error("El espacio asociado a la reserva no existe.");
+        throw new FormFeedbackError("El espacio asociado a la reserva no existe.");
       }
 
       if (space.status !== "active") {
-        throw new Error("El espacio no está disponible para reprogramar.");
+        throw new FormFeedbackError("El espacio no está disponible para reprogramar.");
       }
 
       if (durationHours < space.minBookingHours || durationHours > space.maxBookingHours) {
-        throw new Error("La duración no respeta los límites del espacio.");
+        throw new FormFeedbackError("La duración no respeta los límites del espacio.");
       }
 
       assertWithinAvailability({
@@ -117,11 +135,11 @@ export async function rescheduleBooking(
       ]);
 
       if (blockingBlocks.length > 0) {
-        throw new Error("Existe un bloqueo operativo en el nuevo horario.");
+        throw new FormFeedbackError("Existe un bloqueo operativo en el nuevo horario.");
       }
 
       if (hasOverlap(bufferedInterval, conflictingBookings)) {
-        throw new Error(rescheduleOverlapMessage);
+        throw new FormFeedbackError(rescheduleOverlapMessage);
       }
 
       const newQuotaConsumed = calculateBookingQuota({
@@ -132,22 +150,24 @@ export async function rescheduleBooking(
         policyHours: booking.cancellationPolicyHours ?? 24,
         startsAt: booking.startsAt,
       });
+      const refundPrevious = penalty.shouldRefund &&
+        (!current.lastRenewedAt || current.updatedAt >= current.lastRenewedAt);
       const quotaDelta = getRescheduleQuotaDelta({
         newQuotaConsumed,
         oldQuotaConsumed: booking.quotaConsumed,
-        shouldRefund: penalty.shouldRefund,
+        shouldRefund: refundPrevious,
       });
       const nextQuotaRemaining =
-        (booking.memberPlanQuotaRemaining ?? 0) + quotaDelta.quotaRemainingDelta;
+        (current.memberPlanQuotaRemaining ?? 0) + quotaDelta.quotaRemainingDelta;
       const nextQuotaUsed =
-        (booking.memberPlanQuotaUsed ?? 0) + quotaDelta.quotaUsedDelta;
+        (current.memberPlanQuotaUsed ?? 0) + quotaDelta.quotaUsedDelta;
 
       if (nextQuotaRemaining < 0) {
-        throw new Error("El miembro no tiene cupos suficientes para reprogramar esta reserva.");
+        throw new FormFeedbackError("El miembro no tiene cupos suficientes para reprogramar esta reserva.");
       }
 
       if (nextQuotaUsed < 0) {
-        throw new Error("No pudimos reconciliar los cupos consumidos por la reserva.");
+        throw new FormFeedbackError("No pudimos reconciliar los cupos consumidos por la reserva.");
       }
 
       const now = new Date();
@@ -165,7 +185,7 @@ export async function rescheduleBooking(
         .returning({ id: bookings.id });
 
       if (!updatedBooking) {
-        throw new Error("Solo se pueden reprogramar reservas confirmadas.");
+        throw new FormFeedbackError("Solo se pueden reprogramar reservas confirmadas.");
       }
 
       const [updatedPlan] = await tx
@@ -185,7 +205,7 @@ export async function rescheduleBooking(
         .returning({ id: memberPlans.id });
 
       if (!updatedPlan) {
-        throw new Error("El miembro no tiene cupos suficientes para reprogramar esta reserva.");
+        throw new FormFeedbackError("El miembro no tiene cupos suficientes para reprogramar esta reserva.");
       }
 
       await tx.insert(bookingStatusHistory).values({
@@ -193,7 +213,7 @@ export async function rescheduleBooking(
         oldStatus: booking.status,
         newStatus: booking.status,
         changedBy: actor.id,
-        note: penalty.shouldRefund
+        note: refundPrevious
           ? "Reserva reprogramada con reintegro previo según política"
           : "Reserva reprogramada sin reintegro por política",
       });
@@ -211,14 +231,14 @@ export async function rescheduleBooking(
           nextEndsAt: endsAt,
           previousQuotaConsumed: booking.quotaConsumed,
           nextQuotaConsumed: newQuotaConsumed,
-          refundedQuota: penalty.shouldRefund,
+          refundedQuota: refundPrevious,
           reason: input.reason ?? null,
         },
       });
 
       return {
         bookingId: booking.id,
-        refundedQuota: penalty.shouldRefund,
+        refundedQuota: refundPrevious,
       };
     });
   } catch (error) {

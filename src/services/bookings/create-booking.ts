@@ -1,3 +1,5 @@
+import { assertPlanEligibility } from "@/services/bookings/plan-eligibility";
+import { FormFeedbackError } from "@/lib/form-action-state";
 import { and, eq, gte, sql } from "drizzle-orm";
 import { auditLogs, bookingStatusHistory, bookings, memberPlans } from "@/lib/db/schema";
 import type { AuthenticatedProfile } from "@/modules/auth/types";
@@ -33,7 +35,7 @@ export async function createBooking(input: BookingInput, actor: AuthenticatedPro
           : input.memberId;
 
       if (!targetMemberId) {
-        throw new Error("No encontramos el miembro para esta reserva.");
+        throw new FormFeedbackError("No encontramos el miembro para esta reserva.");
       }
 
       await lockActiveMemberPlan(tx, targetMemberId);
@@ -45,23 +47,21 @@ export async function createBooking(input: BookingInput, actor: AuthenticatedPro
       ]);
 
       if (!memberPlan) {
-        throw new Error("El miembro no tiene un plan activo para reservar.");
+        throw new FormFeedbackError("El miembro no tiene un plan activo para reservar.");
       }
 
       if (!space) {
-        throw new Error("El espacio seleccionado no existe.");
+        throw new FormFeedbackError("El espacio seleccionado no existe.");
       }
 
       if (space.status !== "active") {
-        throw new Error("El espacio no esta disponible para reservas.");
+        throw new FormFeedbackError("El espacio no esta disponible para reservas.");
       }
 
-      if (memberPlan.endsAt < startsAt) {
-        throw new Error("El plan del miembro esta vencido.");
-      }
+      await assertPlanEligibility(tx, memberPlan, targetMemberId, startsAt, endsAt);
 
       if (durationHours < space.minBookingHours || durationHours > space.maxBookingHours) {
-        throw new Error("La duracion no respeta los limites del espacio.");
+        throw new FormFeedbackError("La duracion no respeta los limites del espacio.");
       }
 
       assertWithinAvailability({
@@ -86,11 +86,11 @@ export async function createBooking(input: BookingInput, actor: AuthenticatedPro
       ]);
 
       if (blockingBlocks.length > 0) {
-        throw new Error("Existe un bloqueo operativo en ese horario.");
+        throw new FormFeedbackError("Existe un bloqueo operativo en ese horario.");
       }
 
       if (hasOverlap(bufferedInterval, conflictingBookings)) {
-        throw new Error("El espacio ya tiene una reserva superpuesta.");
+        throw new FormFeedbackError("El espacio ya tiene una reserva superpuesta.");
       }
 
       const quotaConsumed = calculateBookingQuota({
@@ -99,7 +99,7 @@ export async function createBooking(input: BookingInput, actor: AuthenticatedPro
       });
 
       if (memberPlan.quotaRemaining < quotaConsumed) {
-        throw new Error("El miembro no tiene cupos suficientes.");
+        throw new FormFeedbackError("El miembro no tiene cupos suficientes.");
       }
 
       const [updatedPlan] = await tx
@@ -119,7 +119,7 @@ export async function createBooking(input: BookingInput, actor: AuthenticatedPro
         .returning({ id: memberPlans.id });
 
       if (!updatedPlan) {
-        throw new Error("El miembro no tiene cupos suficientes.");
+        throw new FormFeedbackError("El miembro no tiene cupos suficientes.");
       }
 
       const [booking] = await tx

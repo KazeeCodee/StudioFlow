@@ -1,3 +1,4 @@
+import { FormFeedbackError } from "@/lib/form-action-state";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { bookings, memberPlans } from "@/lib/db/schema";
@@ -11,7 +12,7 @@ export async function lockBookingSpace(
   spaceId: string,
 ) {
   await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${spaceId}, 0))`,
+    sql`select pg_advisory_xact_lock(hashtextextended(${spaceId.toLowerCase()}, 0))`,
   );
 }
 
@@ -83,7 +84,7 @@ export function mapBookingTransactionError(
   overlapMessage = "El espacio ya tiene una reserva superpuesta.",
 ): Error {
   if (getPostgresErrorCode(error) === "23P01") {
-    return new Error(overlapMessage);
+    return new FormFeedbackError(overlapMessage);
   }
 
   return error instanceof Error ? error : new Error("No pudimos completar la reserva.");

@@ -72,6 +72,9 @@ function getTimeZoneOffsetMilliseconds(date: Date) {
 }
 
 export function parseStudioDateTimeInput(value: string) {
+  if (!/^[1-9]\d{3}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) {
+    throw new Error("Fecha invalida.");
+  }
   const [datePart, timePart] = value.split("T");
 
   if (!datePart || !timePart) {
@@ -88,7 +91,11 @@ export function parseStudioDateTimeInput(value: string) {
   const utcGuess = new Date(Date.UTC(year, month - 1, day, hour, minute, 0));
   const offsetMilliseconds = getTimeZoneOffsetMilliseconds(utcGuess);
 
-  return new Date(utcGuess.getTime() - offsetMilliseconds);
+  const result = new Date(utcGuess.getTime() - offsetMilliseconds);
+  if (formatStudioDateTimeInputValue(result) !== value) {
+    throw new Error("Fecha invalida.");
+  }
+  return result;
 }
 
 export function getStudioDateTimeParts(date: Date): StudioDateTimeParts {

@@ -1,3 +1,6 @@
+import { BookingStatusBadge } from "@/components/ui/status-badge";
+import { ActionForm } from "@/components/forms/action-form";
+import { requireStaffContext } from "@/modules/auth/queries";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { formatStudioDateTime } from "@/lib/datetime";
@@ -7,12 +10,19 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-export default async function AdminBookingsPage() {
-  const items = await listAdminBookings();
+export default async function AdminBookingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string | string[] }>;
+}) {
+  await requireStaffContext();
+  const { q } = await searchParams;
+  const query = typeof q === "string" ? q.trim().slice(0, 100) : "";
+  const items = await listAdminBookings(query);
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-xs uppercase tracking-[0.24em] text-muted-foreground">Reservas</p>
           <h2 className="mt-2 text-2xl font-semibold tracking-tight">Agenda operativa</h2>
@@ -24,6 +34,13 @@ export default async function AdminBookingsPage() {
           </Link>
         </Button>
       </div>
+
+      {query ? (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="break-all">Resultados para “{query}”</span>
+          <Link className="underline" href="/admin/bookings">Limpiar búsqueda</Link>
+        </div>
+      ) : null}
 
       <Card className="rounded-[28px] border-border/70">
         <CardHeader>
@@ -46,7 +63,7 @@ export default async function AdminBookingsPage() {
               {items.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={7} className="text-muted-foreground">
-                    Todavia no hay reservas creadas.
+                    {query ? "No se encontraron reservas para esa búsqueda." : "Todavía no hay reservas."}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -57,20 +74,20 @@ export default async function AdminBookingsPage() {
                     <TableCell>{formatStudioDateTime(booking.startsAt)}</TableCell>
                     <TableCell>{formatStudioDateTime(booking.endsAt)}</TableCell>
                     <TableCell>{booking.quotaConsumed}</TableCell>
-                    <TableCell>{booking.status}</TableCell>
+                    <TableCell><BookingStatusBadge status={booking.status} /></TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">
                         <Button asChild variant="ghost">
                           <Link href={`/admin/bookings/${booking.id}`}>Ver detalle</Link>
                         </Button>
-                        {booking.status === "confirmed" ? (
-                          <form action={cancelBookingAction}>
+                        {booking.status === "confirmed" && booking.startsAt > new Date() ? (
+                          <ActionForm action={cancelBookingAction} confirmation="¿Cancelar esta reserva? El reintegro depende de la anticipación. Consultá el detalle si tenés dudas.">
                             <input type="hidden" name="bookingId" value={booking.id} />
                             <input type="hidden" name="redirectTo" value="/admin/bookings" />
                             <Button type="submit" variant="outline">
                               Cancelar
                             </Button>
-                          </form>
+                          </ActionForm>
                         ) : null}
                       </div>
                     </TableCell>

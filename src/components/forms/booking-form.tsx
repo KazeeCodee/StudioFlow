@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/forms/action-form";
 import type { AppRole } from "@/modules/auth/types";
 import { createAdminBookingAction, createMemberBookingAction } from "@/modules/bookings/actions";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,7 @@ export function BookingForm({ role, spaceOptions, memberOptions = [] }: BookingF
         <CardTitle>{role === "member" ? "Reservar espacio" : "Crear reserva"}</CardTitle>
       </CardHeader>
       <CardContent>
-        <form action={action} className="grid gap-5 md:grid-cols-2">
+        <ActionForm action={action} className="grid gap-5 md:grid-cols-2">
           {role !== "member" ? (
             <div className="space-y-2 md:col-span-2">
               <Label htmlFor="memberId">Miembro</Label>
@@ -79,7 +80,7 @@ export function BookingForm({ role, spaceOptions, memberOptions = [] }: BookingF
           <div className="md:col-span-2">
             <Button type="submit">Confirmar reserva</Button>
           </div>
-        </form>
+        </ActionForm>
       </CardContent>
     </Card>
   );

@@ -17,7 +17,7 @@ const baselineHeaders = {
   "x-frame-options": "DENY",
 };
 
-function expectSecurityHeaders(response: NextResponse) {
+function expectSecurityHeaders(response: Response) {
   for (const [name, value] of Object.entries(baselineHeaders)) {
     expect(response.headers.get(name)).toContain(value);
   }

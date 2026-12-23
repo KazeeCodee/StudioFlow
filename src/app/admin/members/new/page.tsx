@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { MemberForm } from "@/components/forms/member-form";
 import { canManageMembers } from "@/lib/permissions/guards";
@@ -22,7 +23,9 @@ export default async function NewMemberPage() {
           Creá el acceso inicial del miembro, asignale su plan y dejá configurado su ciclo inicial de cupos.
         </p>
       </div>
-      <MemberForm planOptions={planOptions} />
+      {planOptions.length ? <MemberForm planOptions={planOptions} /> : (
+        <p>Para dar de alta un miembro, primero <Link className="underline" href="/admin/plans">activá o creá un plan</Link>.</p>
+      )}
     </div>
   );
 }

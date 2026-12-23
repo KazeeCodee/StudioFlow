@@ -66,6 +66,7 @@ export async function renewMemberPlan(
       .where(
         and(
           eq(memberPlans.id, input.memberPlanId),
+          eq(members.status, "active"),
           eq(memberPlans.status, "active"),
         ),
       )
@@ -73,7 +74,7 @@ export async function renewMemberPlan(
       .for("update", { of: memberPlans });
 
     if (!currentPlan) {
-      throw new Error("No encontramos un plan activo para renovar.");
+      throw new RenewalConflictError();
     }
 
     if (

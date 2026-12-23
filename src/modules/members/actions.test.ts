@@ -1,3 +1,4 @@
+import { FormFeedbackError } from "@/lib/form-action-state";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { initialFormActionState } from "@/lib/form-action-state";
 
@@ -46,7 +47,7 @@ describe("member creation action", () => {
   });
 
   it("devuelve el fallo de creacion dentro del formulario", async () => {
-    createMemberWithPlan.mockRejectedValue(new Error("El email ya esta registrado."));
+    createMemberWithPlan.mockRejectedValue(new FormFeedbackError("El email ya esta registrado."));
     const { createMemberAction } = await import("@/modules/members/actions");
 
     const result = await createMemberAction(initialFormActionState, createMemberForm());

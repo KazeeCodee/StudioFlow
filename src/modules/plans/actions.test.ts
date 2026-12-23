@@ -8,7 +8,7 @@ const planReturning = vi.fn(async () => [{ id: "plan-1", name: "Plan Produccion"
 const planValues = vi.fn(() => ({ returning: planReturning }));
 const auditValues = vi.fn(async () => undefined);
 const insert = vi.fn();
-const getDb = vi.fn(() => ({ insert }));
+const getDb = vi.fn(() => ({ transaction: (fn: (tx: { insert: typeof insert }) => unknown) => fn({ insert }) }));
 
 vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("next/navigation", () => ({ redirect }));

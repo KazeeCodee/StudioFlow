@@ -42,7 +42,17 @@ describe("updateSession", () => {
     const requestHeaders = new Headers(request.headers);
     requestHeaders.set("content-security-policy", "script-src 'nonce-test'");
 
+    getUser.mockImplementationOnce(async () => {
+      const options = (createServerClient.mock.calls[0] as unknown as [
+        string, string, { cookies: { setAll: (cookies: { name: string; value: string }[], headers: Record<string, string>) => void } },
+      ])[2];
+      options.cookies.setAll([{ name: "sb-session", value: "refreshed" }], { "Cache-Control": "private, no-store" });
+      return { data: { user: null }, error: null };
+    });
     const response = await updateSession(request, requestHeaders);
+    expect(response.headers.get("x-middleware-request-cookie")).toContain("sb-session=refreshed");
+    expect(response.headers.get("Cache-Control")).toContain("no-store");
+    expect(response.cookies.get("sb-session")?.value).toBe("refreshed");
 
     expect(
       response.headers.get("x-middleware-request-content-security-policy"),

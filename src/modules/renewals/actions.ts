@@ -20,11 +20,6 @@ export type RenewalActionState = {
   notificationStatus?: "sent" | "skipped" | "failed";
 };
 
-export const initialRenewalActionState: RenewalActionState = {
-  status: "idle",
-  message: "",
-};
-
 export async function renewMemberPlanAction(
   _previousState: RenewalActionState,
   formData: FormData,
@@ -67,11 +62,12 @@ export async function renewMemberPlanAction(
       renewal.renewalId,
     );
   } catch (error) {
-    console.error("Renewal notification failed after a committed renewal", error);
+    console.error("Renewal notification failed after a committed renewal", error instanceof Error ? error.name : "unknown");
     notificationStatus = "failed";
   }
 
   revalidatePath("/admin");
+  revalidatePath("/member/plan");
 
   const message =
     notificationStatus === "sent"

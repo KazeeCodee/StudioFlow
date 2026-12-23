@@ -1,6 +1,8 @@
+import { ActionForm } from "@/components/forms/action-form";
 import { formatStudioDateTime, formatStudioDateTimeInputValue } from "@/lib/datetime";
 import type { AppRole } from "@/modules/auth/types";
 import { cancelBookingAction, rescheduleBookingAction } from "@/modules/bookings/actions";
+import { BookingStatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -18,7 +20,7 @@ type BookingTimelineEntry = {
 
 type BookingDetailData = {
   id: string;
-  status: string;
+  status: React.ComponentProps<typeof BookingStatusBadge>["status"];
   startsAt: Date;
   endsAt: Date;
   durationHours: number;
@@ -37,8 +39,8 @@ type BookingDetailData = {
 type BookingDetailProps = {
   role: AppRole;
   booking: BookingDetailData;
-  cancelAction?: (formData: FormData) => void | Promise<void>;
-  rescheduleAction?: (formData: FormData) => void | Promise<void>;
+  cancelAction?: React.ComponentProps<typeof ActionForm>["action"];
+  rescheduleAction?: React.ComponentProps<typeof ActionForm>["action"];
 };
 
 export function BookingDetail({
@@ -48,9 +50,14 @@ export function BookingDetail({
   rescheduleAction = rescheduleBookingAction,
 }: BookingDetailProps) {
   const redirectTo = role === "member" ? `/member/bookings/${booking.id}` : `/admin/bookings/${booking.id}`;
-  const canOperate = booking.status === "confirmed" && booking.startsAt > new Date();
+  const isFuture = booking.startsAt > new Date();
+  const canReschedule = isFuture && booking.status === "confirmed";
+  const canCancel = isFuture && (booking.status === "pending" || booking.status === "confirmed");
   const policyHours = booking.cancellationPolicyHours ?? 24;
-  const penaltyCopy = `Si cancelas o reprogramas con ${policyHours} hora(s) o mas de anticipacion, los cupos se reintegran. Despues de ese limite, los cupos siguen consumidos.`;
+  const notice = policyHours === 1 ? "1 hora" : policyHours + " horas";
+  const penaltyCopy = policyHours === 0
+    ? "Podés recuperar los cupos del ciclo vigente si cancelás o reprogramás antes del inicio."
+    : `Para recuperar los cupos del ciclo vigente, cancelá o reprogramá con al menos ${notice} de anticipación. Después de ese límite, los cupos siguen consumidos.`;
 
   return (
     <div className="space-y-6">
@@ -67,7 +74,7 @@ export function BookingDetail({
           <div className="rounded-2xl border border-border/70 bg-background p-4">
             <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Espacio</p>
             <p className="mt-2 font-semibold">{booking.spaceName}</p>
-            <p className="text-sm text-muted-foreground">{booking.status}</p>
+            <BookingStatusBadge status={booking.status} className="mt-1" />
           </div>
           <div className="rounded-2xl border border-border/70 bg-background p-4">
             <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Horario</p>
@@ -77,7 +84,7 @@ export function BookingDetail({
           <div className="rounded-2xl border border-border/70 bg-background p-4">
             <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Cupos</p>
             <p className="mt-2 font-semibold">{booking.quotaConsumed}</p>
-            <p className="text-sm text-muted-foreground">{booking.durationHours} hora(s)</p>
+            <p className="text-sm text-muted-foreground">{booking.durationHours} {booking.durationHours === 1 ? "hora" : "horas"}</p>
           </div>
         </CardContent>
       </Card>
@@ -85,12 +92,12 @@ export function BookingDetail({
       <div className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
         <Card className="rounded-[28px] border-border/70">
           <CardHeader>
-            <CardTitle>Historial y auditoria</CardTitle>
+            <CardTitle>{role === "member" ? "Historial de la reserva" : "Historial y auditoría"}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             {booking.timeline.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                Todavia no hay movimientos registrados para esta reserva.
+                Todavía no hay movimientos registrados para esta reserva.
               </p>
             ) : (
               booking.timeline.map((entry) => (
@@ -119,7 +126,7 @@ export function BookingDetail({
             <CardTitle>Reprogramar reserva</CardTitle>
           </CardHeader>
           <CardContent>
-            <form action={rescheduleAction} className="space-y-4">
+            <ActionForm action={rescheduleAction} className="space-y-4">
                 <input type="hidden" name="bookingId" value={booking.id} />
                 <input type="hidden" name="redirectTo" value={redirectTo} />
 
@@ -131,7 +138,7 @@ export function BookingDetail({
                     type="datetime-local"
                     defaultValue={formatStudioDateTimeInputValue(booking.startsAt)}
                     required
-                    disabled={!canOperate}
+                    disabled={!canReschedule}
                   />
                 </div>
                 <div className="space-y-2">
@@ -142,7 +149,7 @@ export function BookingDetail({
                     type="datetime-local"
                     defaultValue={formatStudioDateTimeInputValue(booking.endsAt)}
                     required
-                    disabled={!canOperate}
+                    disabled={!canReschedule}
                   />
                 </div>
                 <div className="space-y-2">
@@ -151,15 +158,15 @@ export function BookingDetail({
                     id="reason"
                     name="reason"
                     placeholder="Cambio operativo o solicitud del miembro..."
-                    disabled={!canOperate}
+                    disabled={!canReschedule}
                   />
                 </div>
                 <p className="text-sm text-muted-foreground">{penaltyCopy}</p>
 
-                <Button type="submit" disabled={!canOperate}>
-                  Guardar reprogramacion
+                <Button type="submit" disabled={!canReschedule}>
+                  Guardar reprogramación
                 </Button>
-              </form>
+              </ActionForm>
             </CardContent>
           </Card>
 
@@ -168,7 +175,7 @@ export function BookingDetail({
               <CardTitle>Cancelar reserva</CardTitle>
             </CardHeader>
             <CardContent>
-              <form action={cancelAction} className="space-y-4">
+              <ActionForm action={cancelAction} className="space-y-4">
                 <input type="hidden" name="bookingId" value={booking.id} />
                 <input type="hidden" name="redirectTo" value={redirectTo} />
 
@@ -177,16 +184,16 @@ export function BookingDetail({
                   <Textarea
                     id="cancel-reason"
                     name="reason"
-                    placeholder="Deja un motivo para auditoria y seguimiento..."
-                    disabled={!canOperate}
+                    placeholder="Dejá un motivo para auditoría y seguimiento..."
+                    disabled={!canCancel}
                   />
                 </div>
                 <p className="text-sm text-muted-foreground">{penaltyCopy}</p>
 
-                <Button type="submit" variant="outline" disabled={!canOperate}>
+                <Button type="submit" variant="outline" disabled={!canCancel}>
                   Cancelar reserva
                 </Button>
-              </form>
+              </ActionForm>
             </CardContent>
           </Card>
         </div>

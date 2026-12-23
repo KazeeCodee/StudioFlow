@@ -1,3 +1,4 @@
+import { FormFeedbackError } from "@/lib/form-action-state";
 import {
   getStudioDateTimeParts,
   getStudioMinutesSinceMidnight,
@@ -15,7 +16,7 @@ export function validateBookingWindow(startsAtInput: string, endsAtInput: string
   const endsAt = parseStudioDateTimeInput(endsAtInput);
 
   if (endsAt <= startsAt) {
-    throw new Error("El fin debe ser posterior al inicio.");
+    throw new FormFeedbackError("El fin debe ser posterior al inicio.");
   }
 
   if (
@@ -24,17 +25,17 @@ export function validateBookingWindow(startsAtInput: string, endsAtInput: string
     startsAt.getUTCSeconds() !== 0 ||
     endsAt.getUTCSeconds() !== 0
   ) {
-    throw new Error("Las reservas deben comenzar y terminar en horas enteras.");
+    throw new FormFeedbackError("Las reservas deben comenzar y terminar en horas enteras.");
   }
 
   if (!isSameStudioDay(startsAt, endsAt)) {
-    throw new Error("La reserva debe quedar dentro del mismo dia.");
+    throw new FormFeedbackError("La reserva debe quedar dentro del mismo dia.");
   }
 
   const durationHours = (endsAt.getTime() - startsAt.getTime()) / 3_600_000;
 
   if (!Number.isInteger(durationHours) || durationHours <= 0) {
-    throw new Error("La reserva debe durar una cantidad entera de horas.");
+    throw new FormFeedbackError("La reserva debe durar una cantidad entera de horas.");
   }
 
   return {
@@ -64,7 +65,7 @@ export function assertWithinAvailability({
   );
 
   if (dayRules.length === 0) {
-    throw new Error("El espacio no opera en el dia seleccionado.");
+    throw new FormFeedbackError("El espacio no opera en el dia seleccionado.");
   }
 
   const bookingStart = getStudioMinutesSinceMidnight(startsAt);
@@ -76,6 +77,6 @@ export function assertWithinAvailability({
   });
 
   if (!isContained) {
-    throw new Error("La reserva queda fuera del horario disponible del espacio.");
+    throw new FormFeedbackError("La reserva queda fuera del horario disponible del espacio.");
   }
 }

@@ -1,3 +1,6 @@
+import { z } from "zod";
+import { bookingStatusEnum } from "@/lib/db/schema";
+import { requireStaffContext } from "@/modules/auth/queries";
 import { BookingsCalendar } from "@/components/calendar/bookings-calendar";
 import { CalendarFilters } from "@/components/calendar/calendar-filters";
 import {
@@ -15,7 +18,13 @@ type CalendarPageProps = {
 };
 
 export default async function CalendarPage({ searchParams }: CalendarPageProps) {
-  const params = await searchParams;
+  await requireStaffContext();
+  const raw = await searchParams;
+  const params = {
+    memberId: z.uuid().safeParse(raw.memberId).data,
+    spaceId: z.uuid().safeParse(raw.spaceId).data,
+    status: z.enum(bookingStatusEnum.enumValues).safeParse(raw.status).data,
+  };
   const [spaceOptions, memberOptions, events] = await Promise.all([
     listBookingSpaceOptions(),
     listBookingMemberOptions(),

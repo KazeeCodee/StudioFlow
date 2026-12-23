@@ -20,6 +20,7 @@ export default defineConfig({
       "**/.git/**",
       ".worktrees/**",
       "tests/e2e/**",
+      "test-results/**",
     ],
     coverage: {
       provider: "v8",

@@ -20,7 +20,7 @@ export default async function AdminBookingDetailPage({
   }
 
   const { bookingId } = await params;
-  const booking = await getBookingDetail(bookingId);
+  const booking = await getBookingDetail(bookingId, profile);
 
   return (
     <div className="space-y-6">
@@ -28,8 +28,7 @@ export default async function AdminBookingDetailPage({
         <p className="text-xs uppercase tracking-[0.24em] text-muted-foreground">Reservas</p>
         <h2 className="mt-2 text-2xl font-semibold tracking-tight">{booking.spaceName}</h2>
         <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-          Revisa el detalle operativo, la auditoria y gestiona cancelaciones o reprogramaciones
-          desde una sola vista.
+          Revisá el historial, cancelá la reserva o cambiá el horario.
         </p>
       </div>
 

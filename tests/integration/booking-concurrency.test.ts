@@ -1,5 +1,5 @@
 import postgres from "postgres";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AuthenticatedProfile } from "@/modules/auth/types";
 
 const databaseUrl = process.env.INTEGRATION_DATABASE_URL;
@@ -81,6 +81,8 @@ async function seedBooking({
 
 describe("concurrent booking creation", () => {
   beforeAll(async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-08-01T12:00:00Z"));
     await sql`
       insert into public.profiles (id, full_name, email, role)
       values (${actorId}, 'Booking Concurrency Test', 'booking-concurrency@studioflow.invalid', 'admin')
@@ -127,11 +129,13 @@ describe("concurrent booking creation", () => {
 
   afterEach(async () => {
     await clearBookings();
+    await sql`update public.plans set max_bookings_per_day = null, max_bookings_per_week = null where id = ${planId}`;
     await resetMemberPlan(10);
     await sql`delete from public.audit_logs where actor_id = ${actorId}`;
   });
 
   afterAll(async () => {
+    vi.useRealTimers();
     await clearBookings();
     await sql`delete from public.space_availability_rules where space_id in (${firstSpaceId}, ${secondSpaceId})`;
     await sql`delete from public.spaces where id in (${firstSpaceId}, ${secondSpaceId})`;
@@ -140,6 +144,43 @@ describe("concurrent booking creation", () => {
     await sql`delete from public.members where id = ${memberId}`;
     await sql`delete from public.profiles where id = ${actorId}`;
     await sql.end();
+  });
+
+  it("scopes booking details to their owner and keeps audit history staff-only", async () => {
+    const { createBooking } = await import("@/services/bookings/create-booking");
+    const { getBookingDetail } = await import("@/modules/bookings/queries");
+    const booking = await createBooking(bookingInput(firstSpaceId), actor);
+    const staffView = await getBookingDetail(booking.id, actor);
+    expect(staffView.timeline.some((item) => item.kind === "audit")).toBe(true);
+
+    const viewer = { ...actor, role: "member" as const };
+    // The fixture starts with no linked user.
+    await expect(getBookingDetail(booking.id, viewer)).rejects.toMatchObject({
+      digest: expect.stringContaining("404"),
+    });
+    await sql`update public.members set profile_id = ${actorId} where id = ${memberId}`;
+    try {
+      const ownView = await getBookingDetail(booking.id, viewer);
+      expect(ownView.timeline.some((item) => item.kind === "status")).toBe(true);
+      expect(ownView.timeline.some((item) => item.kind === "audit")).toBe(false);
+    } finally {
+      await sql`update public.members set profile_id = null where id = ${memberId}`;
+    }
+  });
+
+  it("loads the renewal workbench through the real database driver", async () => {
+    const { listRenewalQueue } = await import("@/modules/renewals/queries");
+    const result = await listRenewalQueue({ view: "all", q: "concurrent-member@" });
+    expect(result.items.map((item) => item.memberPlanId)).toEqual([memberPlanId]);
+  });
+
+  it("rejects a booking that ends outside the plan or starts in the past", async () => {
+    const { createBooking } = await import("@/services/bookings/create-booking");
+    await sql`update public.member_plans set ends_at = '2026-08-03T13:30:00Z' where id = ${memberPlanId}`;
+    await expect(createBooking(bookingInput(firstSpaceId), actor)).rejects.toThrow(/vigencia/);
+    await expect(createBooking({
+      ...bookingInput(firstSpaceId), startsAt: "2026-08-01T07:00", endsAt: "2026-08-01T08:00",
+    }, actor)).rejects.toThrow(/futuro/);
   });
 
   it("returns one domain conflict when two requests overlap", async () => {
@@ -259,30 +300,47 @@ describe("concurrent booking creation", () => {
     expect(quota).toMatchObject({ quota_total: 13, quota_used: 0, quota_remaining: 13 });
   });
 
-  it("preserves both concurrent renewals", async () => {
-    await resetMemberPlan(10);
+  it("applies a payment once when two operators confirm the same due date", async () => {
     const { renewMemberPlan } = await import("@/services/renewals/renew-member-plan");
-
-    await renewMemberPlan({ memberPlanId, notes: "Sequential one" }, actor);
-    await renewMemberPlan({ memberPlanId, notes: "Sequential two" }, actor);
-    const [sequentialPlan] = await sql`
-      select ends_at from public.member_plans where id = ${memberPlanId}
-    `;
-
-    await resetMemberPlan(10);
-
-    await Promise.all([
-      renewMemberPlan({ memberPlanId, notes: "Concurrent one" }, actor),
-      renewMemberPlan({ memberPlanId, notes: "Concurrent two" }, actor),
+    const payment = {
+      memberPlanId,
+      expectedNextPaymentDueAt: new Date("2026-09-01T00:00:00Z"),
+      amountReceived: 12500,
+      currency: "ARS" as const,
+      paymentMethod: "cash" as const,
+      paidAt: new Date(),
+    };
+    const results = await Promise.allSettled([
+      renewMemberPlan(payment, actor), renewMemberPlan(payment, actor),
     ]);
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    const { RenewalConflictError } = await import("@/services/renewals/errors");
+    expect(results.find((result) => result.status === "rejected")?.reason).toBeInstanceOf(RenewalConflictError);
+    const rows = await sql`select amount_received from public.renewals where member_plan_id = ${memberPlanId}`;
+    expect(rows).toHaveLength(1);
+    expect(Number(rows[0].amount_received)).toBe(12500);
+  });
 
-    const [plan] = await sql`
-      select ends_at from public.member_plans where id = ${memberPlanId}
-    `;
-    const [renewalCount] = await sql`
-      select count(*)::int as count from public.renewals where member_plan_id = ${memberPlanId}
-    `;
-    expect(plan.ends_at).toEqual(sequentialPlan.ends_at);
-    expect(renewalCount.count).toBe(2);
+  it.each(["max_bookings_per_day", "max_bookings_per_week"])("serializes %s across rooms", async (column) => {
+    await sql`update public.plans set ${sql(column)} = 1 where id = ${planId}`;
+    const { createBooking } = await import("@/services/bookings/create-booking");
+    const results = await Promise.allSettled([
+      createBooking(bookingInput(firstSpaceId), actor),
+      createBooking(bookingInput(secondSpaceId), actor),
+    ]);
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect(results.find((result) => result.status === "rejected")?.reason.message).toMatch(/límite/);
+  });
+
+  it("does not credit the current cycle for a pre-renewal booking", async () => {
+    const { createBooking } = await import("@/services/bookings/create-booking");
+    const { cancelBooking } = await import("@/services/bookings/cancel-booking");
+    const booking = await createBooking(bookingInput(firstSpaceId), actor);
+    await sql`update public.bookings set updated_at = '2026-08-01T09:00Z' where id = ${booking.id}`;
+    await sql`update public.member_plans set last_renewed_at = '2026-08-01T10:00Z'
+      where id = ${memberPlanId}`;
+    expect((await cancelBooking({ bookingId: booking.id }, actor)).refundedQuota).toBe(false);
+    const [plan] = await sql`select quota_remaining from public.member_plans where id = ${memberPlanId}`;
+    expect(plan.quota_remaining).toBe(9);
   });
 });

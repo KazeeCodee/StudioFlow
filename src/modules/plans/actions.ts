@@ -55,21 +55,23 @@ export async function createPlanAction(
     const values = buildPlanWriteValues(input);
 
     const db = getDb();
-    const [createdPlan] = await db
-      .insert(plans)
-      .values(values)
-      .returning({ id: plans.id, name: plans.name });
+    createdPlanId = await db.transaction(async (tx) => {
+      const [createdPlan] = await tx
+        .insert(plans)
+        .values(values)
+        .returning({ id: plans.id, name: plans.name });
 
-    await db.insert(auditLogs).values({
-      actorId: profile.id,
-      actorRole: profile.role,
-      action: "plan.created",
-      entityType: "plan",
-      entityId: createdPlan.id,
-      metadata: { name: createdPlan.name },
+      await tx.insert(auditLogs).values({
+        actorId: profile.id,
+        actorRole: profile.role,
+        action: "plan.created",
+        entityType: "plan",
+        entityId: createdPlan.id,
+        metadata: { name: createdPlan.name },
+      });
+
+      return createdPlan.id;
     });
-
-    createdPlanId = createdPlan.id;
   } catch (error) {
     logger.error("plan_creation_failed", { error, profileId: profile.id });
     return toFormActionError(error, "No se pudo crear el plan.");

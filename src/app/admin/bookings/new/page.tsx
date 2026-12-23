@@ -1,7 +1,9 @@
+import { requireStaffContext } from "@/modules/auth/queries";
 import { BookingForm } from "@/components/forms/booking-form";
 import { listBookingMemberOptions, listBookingSpaceOptions } from "@/modules/bookings/queries";
 
 export default async function NewAdminBookingPage() {
+  await requireStaffContext();
   const [spaceOptions, memberOptions] = await Promise.all([
     listBookingSpaceOptions(),
     listBookingMemberOptions(),

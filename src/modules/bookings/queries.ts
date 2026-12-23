@@ -1,5 +1,8 @@
-import { and, desc, eq, gt, inArray, lt, ne } from "drizzle-orm";
+import { and, desc, eq, gt, ilike, inArray, lt, ne, or } from "drizzle-orm";
 import { notFound } from "next/navigation";
+import { z } from "zod";
+import { isStaffRole } from "@/lib/permissions/roles";
+import type { AuthenticatedProfile } from "@/modules/auth/types";
 import { formatStudioDateTime, parseStudioDateTimeInput } from "@/lib/datetime";
 import { getDb } from "@/lib/db";
 import {
@@ -31,11 +34,11 @@ function formatStatusLabel(status: string) {
     case "cancelled_by_user":
       return "Reserva cancelada por el miembro";
     case "cancelled_by_admin":
-      return "Reserva cancelada por staff";
+      return "Reserva cancelada por el equipo";
     case "completed":
       return "Reserva completada";
     case "no_show":
-      return "Reserva marcada como no show";
+      return "Ausencia registrada";
     default:
       return `Estado ${status}`;
   }
@@ -91,16 +94,16 @@ function buildAuditDescription(action: string, metadata: unknown) {
 
   if (action === "booking.cancelled") {
     if (metadata.refundedQuota === true) {
-      return "La cancelacion devolvio los cupos consumidos segun la politica del plan.";
+      return "La cancelación devolvió los cupos consumidos según la política del plan.";
     }
 
     if (metadata.refundedQuota === false) {
-      return "La cancelacion mantuvo los cupos consumidos por estar fuera de politica.";
+      return "La cancelación se registró sin reintegro de cupos.";
     }
   }
 
   if (action === "booking.created" && typeof metadata.quotaConsumed === "number") {
-    return `La reserva consumio ${metadata.quotaConsumed} cupo(s).`;
+    return `La reserva consumió ${metadata.quotaConsumed} cupo(s).`;
   }
 
   if (typeof metadata.reason === "string" && metadata.reason.trim().length > 0) {
@@ -165,6 +168,7 @@ export async function listBookingMemberOptions() {
       and(eq(memberPlans.memberId, members.id), eq(memberPlans.status, "active")),
     )
     .innerJoin(plans, eq(plans.id, memberPlans.planId))
+    .where(and(eq(members.status, "active"), gt(memberPlans.endsAt, new Date())))
     .orderBy(members.fullName);
 }
 
@@ -198,6 +202,8 @@ export async function getActiveMemberPlan(
       status: memberPlans.status,
       startsAt: memberPlans.startsAt,
       endsAt: memberPlans.endsAt,
+      maxBookingsPerDay: plans.maxBookingsPerDay,
+      maxBookingsPerWeek: plans.maxBookingsPerWeek,
       quotaTotal: memberPlans.quotaTotal,
       quotaUsed: memberPlans.quotaUsed,
       quotaRemaining: memberPlans.quotaRemaining,
@@ -206,7 +212,8 @@ export async function getActiveMemberPlan(
     })
     .from(memberPlans)
     .innerJoin(plans, eq(plans.id, memberPlans.planId))
-    .where(and(eq(memberPlans.memberId, memberId), eq(memberPlans.status, "active")))
+    .innerJoin(members, eq(members.id, memberPlans.memberId))
+    .where(and(eq(memberPlans.memberId, memberId), eq(memberPlans.status, "active"), eq(members.status, "active")))
     .limit(1);
 
   return memberPlan ?? null;
@@ -279,7 +286,7 @@ export async function getAvailableStartTimesForSpace({
   }
 
   if (durationHours < space.minBookingHours || durationHours > space.maxBookingHours) {
-    throw new Error("La duracion no respeta los limites del espacio.");
+    return [];
   }
 
   const dayStartsAt = parseStudioDateTimeInput(`${date}T00:00`);
@@ -292,6 +299,7 @@ export async function getAvailableStartTimesForSpace({
     getOverlappingBookings(spaceId, bookingSearchStartsAt, bookingSearchEndsAt),
   ]);
 
+  const now = Date.now();
   return generateAvailableStartTimes({
     date,
     durationHours,
@@ -299,7 +307,7 @@ export async function getAvailableStartTimesForSpace({
     blocks,
     bookings: activeBookings,
     bookingBufferHours: settings.bookingBufferHours,
-  });
+  }).filter((time) => parseStudioDateTimeInput(date + "T" + time).getTime() > now);
 }
 
 export async function getOverlappingSpaceBlocks(
@@ -382,7 +390,11 @@ export async function getOverlappingBookingsExcludingCurrent(
     );
 }
 
-export async function listAdminBookings() {
+function searchPattern(query: string) {
+  return "%" + query.replace(/[\\%_]/g, (char) => "\\" + char) + "%";
+}
+
+export async function listAdminBookings(query = "") {
   const db = getDb();
 
   return db
@@ -399,6 +411,10 @@ export async function listAdminBookings() {
     .from(bookings)
     .innerJoin(members, eq(members.id, bookings.memberId))
     .innerJoin(spaces, eq(spaces.id, bookings.spaceId))
+    .where(query ? or(
+      ilike(members.fullName, searchPattern(query)),
+      ilike(spaces.name, searchPattern(query)),
+    ) : undefined)
     .orderBy(desc(bookings.startsAt));
 }
 
@@ -478,7 +494,7 @@ export async function listCalendarEntries({
   ].sort((a, b) => a.start.localeCompare(b.start));
 }
 
-export async function listMemberBookings(profileId: string) {
+export async function listMemberBookings(profileId: string, query = "") {
   const member = await getMemberByProfileId(profileId);
 
   if (!member) {
@@ -497,7 +513,10 @@ export async function listMemberBookings(profileId: string) {
     })
     .from(bookings)
     .innerJoin(spaces, eq(spaces.id, bookings.spaceId))
-    .where(eq(bookings.memberId, member.id))
+    .where(and(
+      eq(bookings.memberId, member.id),
+      query ? ilike(spaces.name, searchPattern(query)) : undefined,
+    ))
     .orderBy(desc(bookings.startsAt));
 }
 
@@ -517,8 +536,9 @@ export async function getBookingForCancellation(
       cancellationReason: bookings.cancellationReason,
       memberProfileId: members.profileId,
       cancellationPolicyHours: plans.cancellationPolicyHours,
-      memberPlanQuotaRemaining: memberPlans.quotaRemaining,
-      memberPlanQuotaUsed: memberPlans.quotaUsed,
+      updatedAt: bookings.updatedAt,
+      lastRenewedAt: memberPlans.lastRenewedAt,
+      memberPlanStatus: memberPlans.status,
     })
     .from(bookings)
     .innerJoin(members, eq(members.id, bookings.memberId))
@@ -546,6 +566,14 @@ export async function getBookingForReschedule(
       durationHours: bookings.durationHours,
       status: bookings.status,
       quotaConsumed: bookings.quotaConsumed,
+      updatedAt: bookings.updatedAt,
+      lastRenewedAt: memberPlans.lastRenewedAt,
+      memberPlanStatus: memberPlans.status,
+      memberStatus: members.status,
+      planStartsAt: memberPlans.startsAt,
+      planEndsAt: memberPlans.endsAt,
+      maxBookingsPerDay: plans.maxBookingsPerDay,
+      maxBookingsPerWeek: plans.maxBookingsPerWeek,
       memberPlanQuotaRemaining: memberPlans.quotaRemaining,
       memberPlanQuotaUsed: memberPlans.quotaUsed,
       cancellationPolicyHours: plans.cancellationPolicyHours,
@@ -560,7 +588,9 @@ export async function getBookingForReschedule(
   return booking ?? null;
 }
 
-export async function getBookingDetail(bookingId: string) {
+export async function getBookingDetail(bookingId: string, viewer: AuthenticatedProfile) {
+  if (!z.guid().safeParse(bookingId).success || viewer.status !== "active") notFound();
+  const staff = isStaffRole(viewer.role);
   const db = getDb();
 
   const [booking] = await db
@@ -587,7 +617,7 @@ export async function getBookingDetail(bookingId: string) {
     .innerJoin(spaces, eq(spaces.id, bookings.spaceId))
     .leftJoin(memberPlans, eq(memberPlans.id, bookings.memberPlanId))
     .leftJoin(plans, eq(plans.id, memberPlans.planId))
-    .where(eq(bookings.id, bookingId))
+    .where(and(eq(bookings.id, bookingId), staff ? undefined : eq(members.profileId, viewer.id)))
     .limit(1);
 
   if (!booking) {
@@ -608,7 +638,7 @@ export async function getBookingDetail(bookingId: string) {
       .leftJoin(profiles, eq(profiles.id, bookingStatusHistory.changedBy))
       .where(eq(bookingStatusHistory.bookingId, booking.id))
       .orderBy(desc(bookingStatusHistory.changedAt)),
-    db
+    !staff ? [] : db
       .select({
         id: auditLogs.id,
         createdAt: auditLogs.createdAt,

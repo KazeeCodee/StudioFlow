@@ -12,6 +12,7 @@ export async function updateSession(
     },
   });
   const env = getEnv();
+  const cacheHeaders = new Headers();
 
   const supabase = createServerClient(
     env.NEXT_PUBLIC_SUPABASE_URL,
@@ -21,15 +22,20 @@ export async function updateSession(
         getAll() {
           return request.cookies.getAll();
         },
-        setAll(cookiesToSet) {
+        setAll(cookiesToSet, headers) {
+          const previousCookies = response.cookies.getAll();
+          for (const [key, value] of Object.entries(headers)) cacheHeaders.set(key, value);
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
 
+          requestHeaders.set("cookie", request.cookies.toString());
           response = NextResponse.next({
             request: {
               headers: requestHeaders,
             },
           });
 
+          cacheHeaders.forEach((value, key) => response.headers.set(key, value));
+          previousCookies.forEach((cookie) => response.cookies.set(cookie));
           cookiesToSet.forEach(({ name, value, options }) => {
             response.cookies.set(name, value, options);
           });

@@ -11,6 +11,8 @@ describe("MemberOverview", () => {
             planName: "Plan Creator",
             quotaRemaining: 8,
             quotaTotal: 12,
+            quotaUsed: 4,
+            endsAt: new Date("2026-04-05T12:00:00Z"),
             nextPaymentDueAt: new Date("2026-04-05T12:00:00Z"),
             cancellationPolicyHours: 24,
           },
@@ -24,7 +26,7 @@ describe("MemberOverview", () => {
     );
 
     expect(screen.getByText("Plan Creator")).toBeInTheDocument();
-    expect(screen.getByText("8")).toBeInTheDocument();
+    expect(screen.getAllByText("8")).toHaveLength(2);
     expect(screen.getByText("3 reservas por delante")).toBeInTheDocument();
     expect(screen.getByText("Proxima reserva")).toBeInTheDocument();
     expect(screen.getByText(/Estudio A/)).toBeInTheDocument();

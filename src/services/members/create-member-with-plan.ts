@@ -1,4 +1,6 @@
-import { eq } from "drizzle-orm";
+import { FormFeedbackError } from "@/lib/form-action-state";
+import { calculateRenewalEndDate } from "@/modules/renewals/calendar";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { auditLogs, memberPlans, members, plans, profiles } from "@/lib/db/schema";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -7,31 +9,6 @@ import type { AuthenticatedProfile } from "@/modules/auth/types";
 
 export function calculateInitialQuota({ quotaAmount }: { quotaAmount: number }) {
   return quotaAmount;
-}
-
-function calculatePlanDates({
-  durationType,
-  durationValue,
-  startsAt,
-}: {
-  durationType: "weekly" | "monthly" | "custom";
-  durationValue: number;
-  startsAt: Date;
-}) {
-  const nextDate = new Date(startsAt);
-
-  switch (durationType) {
-    case "weekly":
-      nextDate.setDate(nextDate.getDate() + durationValue * 7);
-      return nextDate;
-    case "custom":
-      nextDate.setDate(nextDate.getDate() + durationValue);
-      return nextDate;
-    case "monthly":
-    default:
-      nextDate.setMonth(nextDate.getMonth() + durationValue);
-      return nextDate;
-  }
 }
 
 export async function createMemberWithPlan(
@@ -50,11 +27,11 @@ export async function createMemberWithPlan(
       durationValue: plans.durationValue,
     })
     .from(plans)
-    .where(eq(plans.id, input.planId))
+    .where(and(eq(plans.id, input.planId), eq(plans.status, "active")))
     .limit(1);
 
   if (!selectedPlan) {
-    throw new Error("El plan seleccionado no existe.");
+    throw new FormFeedbackError("El plan seleccionado no está activo.");
   }
 
   const authResult = await adminClient.auth.admin.createUser({
@@ -67,14 +44,16 @@ export async function createMemberWithPlan(
   });
 
   if (authResult.error || !authResult.data.user) {
-    throw new Error(authResult.error?.message ?? "No se pudo crear el usuario autenticado.");
+    throw new FormFeedbackError(authResult.error?.code === "email_exists"
+      ? "El email ya está registrado."
+      : "No se pudo crear la cuenta. Revisá el email y la contraseña.");
   }
 
   const startsAt = new Date();
-  const endsAt = calculatePlanDates({
+  const endsAt = calculateRenewalEndDate({
     durationType: selectedPlan.durationType,
     durationValue: selectedPlan.durationValue,
-    startsAt,
+    anchorDate: startsAt,
   });
   const quotaTotal = calculateInitialQuota({
     quotaAmount: selectedPlan.quotaAmount,

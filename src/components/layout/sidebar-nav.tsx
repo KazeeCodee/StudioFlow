@@ -107,15 +107,17 @@ function isActive(pathname: string, href: string, exact?: boolean): boolean {
 type NavItemLinkProps = {
   item: NavItem;
   pathname: string;
+  onNavigate?: () => void;
 };
 
-function NavItemLink({ item, pathname }: NavItemLinkProps) {
+function NavItemLink({ item, pathname, onNavigate }: NavItemLinkProps) {
   const Icon = item.icon;
   const active = isActive(pathname, item.href, item.exact);
 
   return (
     <Link
       href={item.href}
+      onClick={onNavigate}
       className={cn(
         "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-150",
         active
@@ -141,10 +143,11 @@ function NavItemLink({ item, pathname }: NavItemLinkProps) {
 }
 
 type SidebarNavProps = {
+  onNavigate?: () => void;
   role: AppRole;
 };
 
-export function SidebarNav({ role }: SidebarNavProps) {
+export function SidebarNav({ role, onNavigate }: SidebarNavProps) {
   const pathname = usePathname() ?? "";
   const groups =
     role === "member"
@@ -164,7 +167,7 @@ export function SidebarNav({ role }: SidebarNavProps) {
             </p>
           )}
           {group.items.map((item) => (
-            <NavItemLink key={item.href} item={item} pathname={pathname} />
+            <NavItemLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} />
           ))}
         </div>
       ))}

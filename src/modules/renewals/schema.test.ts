@@ -34,6 +34,20 @@ describe("renewalFiltersSchema", () => {
 });
 
 describe("renewalPaymentSchema", () => {
+  it.each([
+    { amountReceived: "" },
+    { amountReceived: "1.234" },
+    { paidAt: "2026-02-31" },
+    { paidAt: "2999-01-01" },
+    { paidAt: null },
+  ])("rechaza evidencia inválida %j", (fields) => {
+    expect(renewalPaymentSchema.safeParse({ ...validPayment, ...fields }).success).toBe(false);
+  });
+
+  it("interpreta centavos con coma", () => {
+    expect(renewalPaymentSchema.parse({ ...validPayment, amountReceived: "25,15" }).amountReceived).toBe(25.15);
+  });
+
   it("normaliza la evidencia de un pago valido", () => {
     const payment = renewalPaymentSchema.parse(validPayment);
 

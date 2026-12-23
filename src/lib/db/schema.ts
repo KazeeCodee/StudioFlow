@@ -230,6 +230,9 @@ export const memberPlans = pgTable(
     ...timestamps,
   },
   (table) => ({
+    activeMemberIdx: uniqueIndex("member_plans_one_active_per_member")
+      .on(table.memberId)
+      .where(sql`${table.status} = 'active'`),
     statusDueIdx: index("member_plans_status_due_idx").on(
       table.status,
       table.nextPaymentDueAt,

@@ -19,7 +19,7 @@ test("prioriza vencidos, busca miembros y conserva la accion en movil", async ({
     await page.goto("/admin/renewals?view=pending");
 
     await expect(page.getByText(member.email)).toBeVisible();
-    await expect(page.getByText("Vencido")).toBeVisible();
+    await expect(page.locator("tr").filter({ hasText: member.email }).getByText("Vencido", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: `Revisar pago de ${member.fullName}` })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
@@ -50,7 +50,7 @@ test("un plan futuro aparece en Todos pero no en Pendientes", async ({ page }, t
 
     await page.getByRole("link", { name: /Todos los planes/ }).click();
     await expect(page.getByText(member.email)).toBeVisible();
-    await expect(page.getByText("Futuro")).toBeVisible();
+    await expect(page.locator("tr").filter({ hasText: member.email }).getByText("Futuro", { exact: true })).toBeVisible();
   } finally {
     await kit.cleanup();
   }

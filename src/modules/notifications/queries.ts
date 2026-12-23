@@ -1,4 +1,4 @@
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import {
   bookings,
@@ -32,7 +32,7 @@ export async function listStaffNotificationRecipients() {
       fullName: profiles.fullName,
     })
     .from(profiles)
-    .where(inArray(profiles.role, [...staffRoles]));
+    .where(and(inArray(profiles.role, [...staffRoles]), eq(profiles.status, "active")));
 }
 
 export async function getBookingNotificationContext(bookingId: string) {

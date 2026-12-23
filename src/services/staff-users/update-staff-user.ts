@@ -1,4 +1,6 @@
-import { eq } from "drizzle-orm";
+import { FormFeedbackError } from "@/lib/form-action-state";
+import { canAssignStaffRole, canManageStaffUsers } from "@/lib/permissions/guards";
+import { eq, inArray } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { auditLogs, profiles } from "@/lib/db/schema";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -16,74 +18,78 @@ export async function updateStaffUser(
   actor: AuthenticatedProfile,
 ) {
   const db = getDb();
-  const [currentProfile] = await db
-    .select({
-      id: profiles.id,
-      fullName: profiles.fullName,
-      role: profiles.role,
-      status: profiles.status,
-    })
-    .from(profiles)
-    .where(eq(profiles.id, userId))
-    .limit(1);
+  await db.transaction(async (tx) => {
+    // Serialize competing edits and re-check both roles before changing Auth.
+    const accounts = await tx
+      .select({ id: profiles.id, role: profiles.role, status: profiles.status })
+      .from(profiles)
+      .where(inArray(profiles.id, [actor.id, userId]))
+      .orderBy(profiles.id)
+      .for("update");
+    const manager = accounts.find((account) => account.id === actor.id);
+    const currentProfile = accounts.find((account) => account.id === userId);
 
-  if (!currentProfile) {
-    throw new Error("No encontramos el usuario interno solicitado.");
-  }
+    if (!manager || manager.status !== "active" || !canManageStaffUsers(manager.role) || !currentProfile) {
+      throw new FormFeedbackError("No tenés permisos para editar esta cuenta.");
+    }
 
-  if (currentProfile.role === "member") {
-    throw new Error("Ese perfil no pertenece al equipo interno.");
-  }
+    if (manager.id === userId) {
+      if (input.role !== manager.role || input.status !== "active") {
+        throw new FormFeedbackError("No podés cambiar tu propio rol ni desactivar tu cuenta.");
+      }
+    } else if (
+      !canAssignStaffRole(manager.role, currentProfile.role) ||
+      !canAssignStaffRole(manager.role, input.role)
+    ) {
+      throw new FormFeedbackError("No tenés permisos para editar esta cuenta o asignar ese rol.");
+    }
 
-  if (actor.id === userId && input.status !== "active") {
-    throw new Error("No podés desactivar tu propia cuenta.");
-  }
+    await tx
+      .update(profiles)
+      .set({
+        fullName: input.fullName,
+        phone: input.phone ?? null,
+        role: input.role,
+        status: input.status,
+        updatedAt: new Date(),
+      })
+      .where(eq(profiles.id, userId));
 
-  const adminClient = createSupabaseAdminClient();
-  const authPayload: {
-    password?: string;
-    user_metadata: {
-      full_name: string;
+    await tx.insert(auditLogs).values({
+      actorId: actor.id,
+      actorRole: actor.role,
+      action: "staff_user.updated",
+      entityType: "profile",
+      entityId: userId,
+      metadata: {
+        previousRole: currentProfile.role,
+        previousStatus: currentProfile.status,
+        role: input.role,
+        status: input.status,
+        passwordChanged: Boolean(input.password),
+      },
+    });
+
+    const adminClient = createSupabaseAdminClient();
+    const authPayload: {
+      password?: string;
+      user_metadata: {
+        full_name: string;
+      };
+    } = {
+      user_metadata: {
+        full_name: input.fullName,
+      },
     };
-  } = {
-    user_metadata: {
-      full_name: input.fullName,
-    },
-  };
 
-  if (input.password) {
-    authPayload.password = input.password;
-  }
+    if (input.password) {
+      authPayload.password = input.password;
+    }
 
-  const authResult = await adminClient.auth.admin.updateUserById(userId, authPayload);
+    const authResult = await adminClient.auth.admin.updateUserById(userId, authPayload);
 
-  if (authResult.error) {
-    throw new Error(authResult.error.message ?? "No se pudo actualizar el acceso del usuario.");
-  }
-
-  await db
-    .update(profiles)
-    .set({
-      fullName: input.fullName,
-      phone: input.phone,
-      role: input.role,
-      status: input.status,
-      updatedAt: new Date(),
-    })
-    .where(eq(profiles.id, userId));
-
-  await db.insert(auditLogs).values({
-    actorId: actor.id,
-    actorRole: actor.role,
-    action: "staff_user.updated",
-    entityType: "profile",
-    entityId: userId,
-    metadata: {
-      previousRole: currentProfile.role,
-      previousStatus: currentProfile.status,
-      role: input.role,
-      status: input.status,
-      passwordChanged: Boolean(input.password),
-    },
+    if (authResult.error) {
+      throw new FormFeedbackError("No se pudo actualizar el acceso del usuario.");
+    }
   });
 }

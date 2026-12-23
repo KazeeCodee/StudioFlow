@@ -1,5 +1,6 @@
 "use server";
 
+import { toFormActionError } from "@/lib/form-action-state";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { canManageStaffUsers } from "@/lib/permissions/guards";
@@ -23,16 +24,21 @@ export async function createStaffUserAction(formData: FormData) {
   const { profile } = await requireStaffContext();
   assertCanManageStaffUsers(profile.role);
 
-  const input = staffUserSchema.parse({
-    fullName: formData.get("fullName"),
-    email: formData.get("email"),
-    phone: formData.get("phone"),
-    role: formData.get("role"),
-    status: formData.get("status"),
-    password: formData.get("password"),
-  });
+  try {
+    const input = staffUserSchema.parse({
+      fullName: formData.get("fullName"),
+      email: formData.get("email"),
+      phone: formData.get("phone"),
+      role: formData.get("role"),
+      status: formData.get("status"),
+      password: formData.get("password"),
+    });
 
-  await createStaffUser(input, profile);
+    await createStaffUser(input, profile);
+  } catch (error) {
+    return toFormActionError(error, "No se pudo guardar la cuenta. Revisá los datos e intentá de nuevo.");
+  }
+
   revalidateStaffUserPaths();
   redirect("/admin/users");
 }
@@ -41,27 +47,31 @@ export async function updateStaffUserAction(formData: FormData) {
   const { profile } = await requireStaffContext();
   assertCanManageStaffUsers(profile.role);
 
-  const userId = String(formData.get("userId") ?? "");
+  try {
+    const userId = String(formData.get("userId") ?? "");
 
-  if (!userId) {
-    throw new Error("Falta el usuario interno a actualizar.");
+    if (!userId) {
+      throw new Error("Falta el usuario interno a actualizar.");
+    }
+
+    const input = staffUserUpdateSchema.parse({
+      fullName: formData.get("fullName"),
+      phone: formData.get("phone"),
+      role: formData.get("role"),
+      status: formData.get("status"),
+      password: formData.get("password"),
+    });
+
+    await updateStaffUser(
+      {
+        userId,
+        input,
+      },
+      profile,
+    );
+  } catch (error) {
+    return toFormActionError(error, "No se pudo guardar la cuenta. Revisá los datos e intentá de nuevo.");
   }
-
-  const input = staffUserUpdateSchema.parse({
-    fullName: formData.get("fullName"),
-    phone: formData.get("phone"),
-    role: formData.get("role"),
-    status: formData.get("status"),
-    password: formData.get("password"),
-  });
-
-  await updateStaffUser(
-    {
-      userId,
-      input,
-    },
-    profile,
-  );
 
   revalidateStaffUserPaths();
   redirect("/admin/users");

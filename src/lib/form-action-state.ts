@@ -1,5 +1,8 @@
 import { ZodError } from "zod";
 
+// Only errors explicitly intended for the UI may cross the server boundary.
+export class FormFeedbackError extends Error {}
+
 export type FormActionState = {
   status: "idle" | "error";
   message: string;
@@ -21,7 +24,7 @@ export function toFormActionError(
     };
   }
 
-  if (error instanceof Error && error.message.trim()) {
+  if (error instanceof FormFeedbackError) {
     return {
       status: "error",
       message: error.message,

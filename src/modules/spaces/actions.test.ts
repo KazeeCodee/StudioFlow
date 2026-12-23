@@ -1,3 +1,4 @@
+import { FormFeedbackError } from "@/lib/form-action-state";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { initialFormActionState } from "@/lib/form-action-state";
 
@@ -16,7 +17,7 @@ const buildSpaceWriteValues = vi.fn((input: Record<string, unknown>) => ({
 }));
 
 const returning = vi.fn(async () => [{ id: "space-1", name: "Sala Podcast", slug: "sala-podcast" }]);
-const insertValues = vi.fn(() => ({ returning }));
+const insertValues = vi.fn<(input: unknown) => { returning: typeof returning }>(() => ({ returning }));
 const updateWhere = vi.fn();
 const updateSet = vi.fn(() => ({ where: updateWhere }));
 const deleteWhere = vi.fn();
@@ -156,7 +157,7 @@ describe("space actions", () => {
 
   it("devuelve el error de imagen dentro del estado del formulario", async () => {
     resolveSpaceImageUrl.mockRejectedValue(
-      new Error("La imagen debe ser JPG, PNG, GIF o WEBP."),
+      new FormFeedbackError("La imagen debe ser JPG, PNG, GIF o WEBP."),
     );
     const { createSpaceAction } = await import("@/modules/spaces/actions");
 

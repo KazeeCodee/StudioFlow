@@ -2,13 +2,13 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 
 describe("release CI configuration", () => {
-  it("ejecuta todos los gates locales con Node 20 y Supabase local", async () => {
+  it("ejecuta todos los gates locales con Node 22 y Supabase local", async () => {
     const [workflow, packageJson] = await Promise.all([
       readFile(".github/workflows/ci.yml", "utf8"),
       readFile("package.json", "utf8").then(JSON.parse),
     ]);
 
-    expect(workflow).toContain("node-version: 20");
+    expect(workflow).toContain("node-version: 22");
     expect(workflow).toContain("npm ci");
     expect(workflow).toContain("npm audit --omit=dev");
     expect(workflow).toContain("npm run lint");

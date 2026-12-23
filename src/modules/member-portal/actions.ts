@@ -1,5 +1,6 @@
 "use server";
 
+import { toFormActionError } from "@/lib/form-action-state";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -24,11 +25,13 @@ function revalidateMemberPortal() {
 
 export async function updateMemberProfileAction(formData: FormData) {
   const { profile } = await requireMemberContext();
-  const input = memberProfileSchema.parse({
+  const parsed = memberProfileSchema.safeParse({
     fullName: formData.get("fullName"),
     phone: formData.get("phone"),
     redirectTo: formData.get("redirectTo"),
   });
+  if (!parsed.success) return toFormActionError(parsed.error, "Revisá los datos ingresados.");
+  const input = parsed.data;
 
   const db = getDb();
   const memberRecord = await getMemberRecordByProfileId(profile.id);
@@ -79,11 +82,13 @@ export async function updateMemberProfileAction(formData: FormData) {
 
 export async function changeMemberPasswordAction(formData: FormData) {
   const { profile } = await requireMemberContext();
-  const input = memberPasswordSchema.parse({
+  const parsed = memberPasswordSchema.safeParse({
     password: formData.get("password"),
     confirmPassword: formData.get("confirmPassword"),
     redirectTo: formData.get("redirectTo"),
   });
+  if (!parsed.success) return toFormActionError(parsed.error, "Revisá los datos ingresados.");
+  const input = parsed.data;
 
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.updateUser({
@@ -91,7 +96,7 @@ export async function changeMemberPasswordAction(formData: FormData) {
   });
 
   if (error) {
-    throw new Error("No se pudo actualizar la contraseña.");
+    return { status: "error" as const, message: "No se pudo actualizar la contraseña. Probá con otra clave." };
   }
 
   await supabase.auth.signOut({ scope: "others" });

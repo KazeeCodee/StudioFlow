@@ -1,3 +1,4 @@
+import { FormFeedbackError } from "@/lib/form-action-state";
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { auditLogs, bookingStatusHistory, bookings, memberPlans } from "@/lib/db/schema";
@@ -25,29 +26,29 @@ export async function cancelBooking(
     const booking = await getBookingForCancellation(bookingId, tx);
 
     if (!booking) {
-      throw new Error("La reserva no existe.");
+      throw new FormFeedbackError("La reserva no existe.");
     }
 
     if (
       actor.role === "member" &&
       (!booking.memberProfileId || booking.memberProfileId !== actor.id)
     ) {
-      throw new Error("No podes cancelar reservas de otro miembro.");
+      throw new FormFeedbackError("No podes cancelar reservas de otro miembro.");
     }
 
     if (
       booking.status === "cancelled_by_user" ||
       booking.status === "cancelled_by_admin"
     ) {
-      throw new Error("La reserva ya fue cancelada.");
+      throw new FormFeedbackError("La reserva ya fue cancelada.");
     }
 
     if (booking.status !== "pending" && booking.status !== "confirmed") {
-      throw new Error("Solo se pueden cancelar reservas activas.");
+      throw new FormFeedbackError("Solo se pueden cancelar reservas activas.");
     }
 
     if (booking.startsAt <= new Date()) {
-      throw new Error("Solo se pueden cancelar reservas futuras.");
+      throw new FormFeedbackError("Solo se pueden cancelar reservas futuras.");
     }
 
     const penalty = getBookingPenaltyOutcome({
@@ -57,8 +58,13 @@ export async function cancelBooking(
     const newStatus = actor.role === "member" ? "cancelled_by_user" : "cancelled_by_admin";
     const now = new Date();
 
+    let refundedQuota = false;
     if (penalty.shouldRefund && booking.memberPlanId) {
       await lockMemberPlan(tx, booking.memberPlanId);
+      const current = await getBookingForCancellation(bookingId, tx);
+      // An early renewal already reset the quota of the previous cycle.
+      refundedQuota = Boolean(current && current.memberPlanStatus === "active" &&
+        (!current.lastRenewedAt || current.updatedAt >= current.lastRenewedAt));
     }
 
     const [cancelledBooking] = await tx
@@ -79,10 +85,9 @@ export async function cancelBooking(
       .returning({ id: bookings.id });
 
     if (!cancelledBooking) {
-      throw new Error("La reserva ya fue cancelada.");
+      throw new FormFeedbackError("La reserva ya fue cancelada.");
     }
 
-    const refundedQuota = penalty.shouldRefund && Boolean(booking.memberPlanId);
 
     if (refundedQuota && booking.memberPlanId) {
       const [refundedPlan] = await tx
@@ -102,7 +107,7 @@ export async function cancelBooking(
         .returning({ id: memberPlans.id });
 
       if (!refundedPlan) {
-        throw new Error("No pudimos reintegrar los cupos de la reserva.");
+        throw new FormFeedbackError("No pudimos reintegrar los cupos de la reserva.");
       }
     }
 

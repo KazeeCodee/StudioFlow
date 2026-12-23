@@ -30,6 +30,7 @@ describe("GET /auth/callback", () => {
     const response = await GET(request);
 
     expect(exchangeCodeForSession).toHaveBeenCalledWith("pkce-code");
+    expect(response.headers.get("cache-control")).toContain("no-store");
     expect(response.headers.get("location")).toBe("https://studioflow.test/reset-password");
   });
 

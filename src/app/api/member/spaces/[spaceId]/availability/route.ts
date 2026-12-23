@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { type NextRequest, NextResponse } from "next/server";
 import { requireMemberContext } from "@/modules/auth/queries";
 import {
@@ -17,7 +18,7 @@ export async function GET(
     durationHours: request.nextUrl.searchParams.get("durationHours"),
   });
 
-  if (!parsed.success) {
+  if (!parsed.success || !z.uuid().safeParse(spaceId).success) {
     return NextResponse.json(
       { error: "Consulta de disponibilidad invalida." },
       { status: 400 },

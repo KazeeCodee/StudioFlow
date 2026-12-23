@@ -118,7 +118,7 @@ export async function loginAction(formData: FormData) {
   const profile = await getProfileByUserId(data.user.id);
 
   if (!profile) {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     redirect(buildLoginErrorRedirect(nextPath, "profile_not_found"));
   }
 
@@ -135,10 +135,11 @@ export async function loginAction(formData: FormData) {
 }
 
 export async function forgotPasswordAction(formData: FormData) {
-  const input = passwordRecoverySchema.parse({
+  const input = passwordRecoverySchema.safeParse({
     email: formData.get("email"),
   });
-  const email = normalizeAccountIdentifier(input.email);
+  if (!input.success) redirect("/forgot-password?error=invalid_email");
+  const email = normalizeAccountIdentifier(input.data.email);
   const rateLimit = await consumeAnonymousAuthRateLimit({
     email,
     limit: 3,
@@ -168,16 +169,17 @@ export async function forgotPasswordAction(formData: FormData) {
 
   const searchParams = new URLSearchParams();
   searchParams.set("status", "sent");
-  searchParams.set("email", email);
   redirect(`/forgot-password?${searchParams.toString()}`);
 }
 
 export async function resetPasswordAction(formData: FormData) {
-  const input = passwordResetSchema.parse({
+  const parsed = passwordResetSchema.safeParse({
     password: formData.get("password"),
     confirmPassword: formData.get("confirmPassword"),
-    redirectTo: formData.get("redirectTo"),
+    redirectTo: formData.get("redirectTo") ?? undefined,
   });
+  if (!parsed.success) redirect("/reset-password?error=invalid_password");
+  const input = parsed.data;
 
   const supabase = await createSupabaseServerClient();
   const {

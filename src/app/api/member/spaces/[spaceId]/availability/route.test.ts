@@ -14,11 +14,11 @@ vi.mock("@/modules/bookings/queries", () => ({
 
 function createRequest(query = "date=2026-04-06&durationHours=2") {
   return new NextRequest(
-    `https://studioflow.test/api/member/spaces/space-1/availability?${query}`,
+    `https://studioflow.test/api/member/spaces/00000000-0000-4000-8000-000000000401/availability?${query}`,
   );
 }
 
-const context = { params: Promise.resolve({ spaceId: "space-1" }) };
+const context = { params: Promise.resolve({ spaceId: "00000000-0000-4000-8000-000000000401" }) };
 
 describe("GET /api/member/spaces/[spaceId]/availability", () => {
   beforeEach(() => {
@@ -34,7 +34,7 @@ describe("GET /api/member/spaces/[spaceId]/availability", () => {
 
     expect(requireMemberContext).toHaveBeenCalledTimes(1);
     expect(getAvailableStartTimesForSpace).toHaveBeenCalledWith({
-      spaceId: "space-1",
+      spaceId: "00000000-0000-4000-8000-000000000401",
       date: "2026-04-06",
       durationHours: 2,
     });
