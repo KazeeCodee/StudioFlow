@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { renewMemberPlanAction } from "@/modules/renewals/actions";
 import { RenewalsWorkbench } from "@/components/renewals/renewals-workbench";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -66,6 +67,22 @@ describe("RenewalsWorkbench", () => {
     expect(screen.getAllByText("Ana Perez").length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: "Revisar pago de Ana Perez" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Historial/i })).toHaveAttribute("href", expect.stringContaining("view=history"));
+  });
+
+  it("conserva el comprobante aunque el plan salga de pendientes", async () => {
+    const user = userEvent.setup();
+    vi.mocked(renewMemberPlanAction).mockResolvedValueOnce({
+      status: "success", memberName: "Ana Perez", message: "Pago registrado.", quotaRemaining: 10,
+    });
+    const { rerender } = render(<RenewalsWorkbench result={result} view="pending" q="" />);
+    await user.click(screen.getByRole("button", { name: "Revisar pago de Ana Perez" }));
+    await user.type(screen.getByLabelText(/^Referencia/), "TRX-9001");
+    await user.click(screen.getByRole("checkbox", { name: /confirmo que verifiqué/i }));
+    await user.click(screen.getByRole("button", { name: "Confirmar pago y renovar" }));
+    rerender(<RenewalsWorkbench result={{ ...result, items: [] }} view="pending" q="" />);
+    expect(await screen.findByText("10 cupos disponibles")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Revisar siguiente" }));
+    expect(screen.queryByText("Pago registrado.")).not.toBeInTheDocument();
   });
 
   it("mantiene una sola revision abierta", async () => {

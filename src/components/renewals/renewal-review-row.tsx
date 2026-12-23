@@ -27,19 +27,61 @@ function toDateInputValue(date: Date) {
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
+export function RenewalReceipt({
+  state,
+  onContinue,
+}: {
+  state: RenewalActionState;
+  onContinue: () => void;
+}) {
+  const receiptRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    receiptRef.current?.focus();
+  }, [state]);
+  return (
+    <section
+      ref={receiptRef}
+      aria-label={`Pago registrado para ${state.memberName ?? "el miembro"}`}
+      tabIndex={-1}
+      className="flex flex-col gap-4 border-b bg-muted/25 px-4 py-5 sm:flex-row sm:items-center sm:justify-between md:px-6"
+      aria-live="polite"
+    >
+      <div className="flex gap-3">
+        <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-600" aria-hidden="true" />
+        <div>
+          <p className="font-medium">{state.message}</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Nuevo vencimiento {state.newEndDate ? formatStudioDate(new Date(state.newEndDate)) : "confirmado"} ·{" "}
+            <span className="tabular-nums">{state.quotaRemaining} cupos disponibles</span>
+          </p>
+        </div>
+      </div>
+      <Button type="button" onClick={onContinue}>
+        Revisar siguiente
+        <ArrowRight aria-hidden="true" />
+      </Button>
+    </section>
+  );
+}
+
 export function RenewalReviewRow({
   item,
   now,
   onClose,
-  onCompleted,
+  onSuccess,
 }: {
   item: RenewalQueueItem;
   now: Date;
   onClose: () => void;
-  onCompleted?: () => void;
+  onSuccess?: (result: RenewalActionState) => void;
 }) {
   const [state, formAction, pending] = useActionState(
-    renewMemberPlanAction,
+    async (previous: RenewalActionState, data: FormData) => {
+      const result = await renewMemberPlanAction(previous, data);
+      // Revalidation may remove the renewed plan from the pending queue.
+      if (result.status === "success") onSuccess?.(result);
+      return result;
+    },
     initialRenewalActionState,
   );
   const [verified, setVerified] = useState(false);
@@ -65,28 +107,13 @@ export function RenewalReviewRow({
       aria-label={`Verificar pago de ${item.memberName}`}
       tabIndex={-1}
       onKeyDown={(event) => {
-        if (event.key === "Escape") onClose();
+        if (!pending && event.key === "Escape") onClose();
       }}
       className="outline-none"
     >
       <div className="border-t bg-muted/25 px-4 py-5 md:px-6">
         {state.status === "success" ? (
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between" aria-live="polite">
-            <div className="flex gap-3">
-              <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-600" aria-hidden="true" />
-              <div>
-                <p className="font-medium">{state.message}</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Nuevo vencimiento {state.newEndDate ? formatStudioDate(new Date(state.newEndDate)) : "confirmado"} ·{" "}
-                  <span className="tabular-nums">{state.quotaRemaining} cupos disponibles</span>
-                </p>
-              </div>
-            </div>
-            <Button type="button" onClick={onCompleted ?? onClose}>
-              Revisar siguiente
-              <ArrowRight aria-hidden="true" />
-            </Button>
-          </div>
+          <RenewalReceipt state={state} onContinue={onClose} />
         ) : (
           <form action={formAction} className="space-y-5">
             <input type="hidden" name="memberPlanId" value={item.memberPlanId} />

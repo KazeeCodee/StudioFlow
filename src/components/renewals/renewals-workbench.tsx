@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { ChevronRight, Search, SlidersHorizontal } from "lucide-react";
-import { RenewalReviewRow } from "@/components/renewals/renewal-review-row";
+import type { RenewalActionState } from "@/modules/renewals/actions";
+import { RenewalReceipt, RenewalReviewRow } from "@/components/renewals/renewal-review-row";
 import { RenewalStatusBadge } from "@/components/renewals/renewal-status-badge";
 import { RenewalsPagination } from "@/components/renewals/renewals-pagination";
 import { Button } from "@/components/ui/button";
@@ -39,6 +40,7 @@ export function RenewalsWorkbench({
   q: string;
 }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<RenewalActionState | null>(null);
   const router = useRouter();
   const buttonRefs = useRef(new Map<string, HTMLButtonElement>());
 
@@ -48,7 +50,7 @@ export function RenewalsWorkbench({
   };
 
   const completeReview = () => {
-    setExpandedId(null);
+    setReceipt(null);
     router.refresh();
   };
 
@@ -92,6 +94,8 @@ export function RenewalsWorkbench({
           </Button>
         </form>
       </div>
+
+      {receipt && <RenewalReceipt state={receipt} onContinue={completeReview} />}
 
       {result.items.length === 0 ? (
         <div className="px-6 py-14 text-center">
@@ -156,6 +160,7 @@ export function RenewalsWorkbench({
                       variant={isExpanded ? "secondary" : "outline"}
                       aria-label={`Revisar pago de ${item.memberName}`}
                       aria-expanded={isExpanded}
+                      disabled={Boolean(receipt)}
                       onClick={() => setExpandedId(isExpanded ? null : item.memberPlanId)}
                     >
                       Revisar pago
@@ -170,7 +175,10 @@ export function RenewalsWorkbench({
                         item={item}
                         now={result.now}
                         onClose={() => closeReview(item.memberPlanId)}
-                        onCompleted={completeReview}
+                        onSuccess={(response) => {
+                          setReceipt(response);
+                          setExpandedId(null);
+                        }}
                       />
                     </TableCell>
                   </TableRow>

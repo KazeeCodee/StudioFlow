@@ -213,7 +213,12 @@ test("admin registra una renovacion manual y reinicia cupos del plan", async ({ 
     expect(renewal?.amountReceived).toBe("25000.00");
     expect(renewal?.paymentMethod).toBe("bank_transfer");
     expect(renewal?.externalReference).toBe("E2E-TRX-9001");
-    await expect(review.getByText("12 cupos disponibles")).toBeVisible({ timeout: 20_000 });
+    const receipt = page.getByRole("region", { name: `Pago registrado para ${member.fullName}` });
+    await expect(receipt.getByText("12 cupos disponibles")).toBeVisible({ timeout: 20_000 });
+    await expect(receipt.getByText(/renovado/i)).toBeVisible();
+    await receipt.getByRole("button", { name: "Revisar siguiente" }).click();
+    await expect(receipt).toHaveCount(0);
+    await expect(page.getByRole("button", { name: `Revisar pago de ${member.fullName}` })).toHaveCount(0);
   } finally {
     await kit.cleanup();
   }
