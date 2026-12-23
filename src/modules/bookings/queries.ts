@@ -1,5 +1,8 @@
 import { and, desc, eq, gt, ilike, inArray, lt, ne, or } from "drizzle-orm";
 import { notFound } from "next/navigation";
+import { z } from "zod";
+import { isStaffRole } from "@/lib/permissions/roles";
+import type { AuthenticatedProfile } from "@/modules/auth/types";
 import { formatStudioDateTime, parseStudioDateTimeInput } from "@/lib/datetime";
 import { getDb } from "@/lib/db";
 import {
@@ -31,11 +34,11 @@ function formatStatusLabel(status: string) {
     case "cancelled_by_user":
       return "Reserva cancelada por el miembro";
     case "cancelled_by_admin":
-      return "Reserva cancelada por staff";
+      return "Reserva cancelada por el equipo";
     case "completed":
       return "Reserva completada";
     case "no_show":
-      return "Reserva marcada como no show";
+      return "Ausencia registrada";
     default:
       return `Estado ${status}`;
   }
@@ -91,16 +94,16 @@ function buildAuditDescription(action: string, metadata: unknown) {
 
   if (action === "booking.cancelled") {
     if (metadata.refundedQuota === true) {
-      return "La cancelacion devolvio los cupos consumidos segun la politica del plan.";
+      return "La cancelación devolvió los cupos consumidos según la política del plan.";
     }
 
     if (metadata.refundedQuota === false) {
-      return "La cancelacion mantuvo los cupos consumidos por estar fuera de politica.";
+      return "La cancelación se registró sin reintegro de cupos.";
     }
   }
 
   if (action === "booking.created" && typeof metadata.quotaConsumed === "number") {
-    return `La reserva consumio ${metadata.quotaConsumed} cupo(s).`;
+    return `La reserva consumió ${metadata.quotaConsumed} cupo(s).`;
   }
 
   if (typeof metadata.reason === "string" && metadata.reason.trim().length > 0) {
@@ -585,7 +588,9 @@ export async function getBookingForReschedule(
   return booking ?? null;
 }
 
-export async function getBookingDetail(bookingId: string) {
+export async function getBookingDetail(bookingId: string, viewer: AuthenticatedProfile) {
+  if (!z.guid().safeParse(bookingId).success || viewer.status !== "active") notFound();
+  const staff = isStaffRole(viewer.role);
   const db = getDb();
 
   const [booking] = await db
@@ -612,7 +617,7 @@ export async function getBookingDetail(bookingId: string) {
     .innerJoin(spaces, eq(spaces.id, bookings.spaceId))
     .leftJoin(memberPlans, eq(memberPlans.id, bookings.memberPlanId))
     .leftJoin(plans, eq(plans.id, memberPlans.planId))
-    .where(eq(bookings.id, bookingId))
+    .where(and(eq(bookings.id, bookingId), staff ? undefined : eq(members.profileId, viewer.id)))
     .limit(1);
 
   if (!booking) {
@@ -633,7 +638,7 @@ export async function getBookingDetail(bookingId: string) {
       .leftJoin(profiles, eq(profiles.id, bookingStatusHistory.changedBy))
       .where(eq(bookingStatusHistory.bookingId, booking.id))
       .orderBy(desc(bookingStatusHistory.changedAt)),
-    db
+    !staff ? [] : db
       .select({
         id: auditLogs.id,
         createdAt: auditLogs.createdAt,

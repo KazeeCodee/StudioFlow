@@ -30,6 +30,7 @@ export default async function RootLayout({
   return (
     <html
       lang="es"
+      data-scroll-behavior="smooth"
       className={`${inter.variable} h-full antialiased`}
       suppressHydrationWarning
     >

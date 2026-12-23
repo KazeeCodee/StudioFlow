@@ -30,6 +30,7 @@ test("alta de miembro desde admin crea acceso y plan inicial", async ({ page }, 
     await expect.poll(async () => Boolean(await kit.findMemberByEmail(memberEmail))).toBe(true);
 
     await kit.trackMemberByEmail(memberEmail);
+    await expect(page).toHaveURL(/\/admin\/members\/[a-f0-9-]{36}$/, { timeout: 20_000 });
     await page.goto("/admin/members");
     await expect(page.getByText(memberEmail)).toBeVisible();
     await expect(page.getByText("Miembro Alta E2E")).toBeVisible();
@@ -61,7 +62,7 @@ test("miembro reserva un espacio y consume cupos", async ({ page }, testInfo) =>
     ).toBeAttached();
     await page.locator("#startTime").selectOption(slot.startsAtInput.slice(11, 16));
     await page.getByRole("button", { name: /confirmar.*reserva/i }).click();
-    await expect(page).toHaveURL(/\/member\/bookings(?:\/|$)/, {
+    await expect(page).toHaveURL(/\/member\/bookings$/, {
       timeout: 20_000,
     });
 
@@ -120,7 +121,7 @@ test("miembro reserva dentro del segundo de dos rangos separados", async ({ page
 
     await startTime.selectOption("14:00");
     await page.getByRole("button", { name: /confirmar.*reserva/i }).click();
-    await expect(page).toHaveURL(/\/member\/bookings(?:\/|$)/, { timeout: 20_000 });
+    await expect(page).toHaveURL(/\/member\/bookings$/, { timeout: 20_000 });
     await expect.poll(async () => (await kit.getMemberPlan(member.memberPlanId))?.quotaRemaining).toBe(6);
   } finally {
     await kit.cleanup();
@@ -165,6 +166,9 @@ test("miembro cancela antes de la politica y recupera los cupos", async ({ page 
     expect(memberPlan?.quotaRemaining).toBe(10);
     expect(memberPlan?.quotaUsed).toBe(0);
 
+    await expect(page.getByText("Cancelada", { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText("Historial de la reserva")).toBeVisible();
+    await expect(page.getByText("Historial y auditoría")).toHaveCount(0);
     await page.goto("/member/plan");
     await expect(page.getByText("de 10 disponibles")).toBeVisible();
   } finally {
@@ -209,6 +213,7 @@ test("admin registra una renovacion manual y reinicia cupos del plan", async ({ 
     expect(renewal?.amountReceived).toBe("25000.00");
     expect(renewal?.paymentMethod).toBe("bank_transfer");
     expect(renewal?.externalReference).toBe("E2E-TRX-9001");
+    await expect(review.getByText("12 cupos disponibles")).toBeVisible({ timeout: 20_000 });
   } finally {
     await kit.cleanup();
   }

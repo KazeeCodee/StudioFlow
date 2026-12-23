@@ -146,6 +146,28 @@ describe("concurrent booking creation", () => {
     await sql.end();
   });
 
+  it("scopes booking details to their owner and keeps audit history staff-only", async () => {
+    const { createBooking } = await import("@/services/bookings/create-booking");
+    const { getBookingDetail } = await import("@/modules/bookings/queries");
+    const booking = await createBooking(bookingInput(firstSpaceId), actor);
+    const staffView = await getBookingDetail(booking.id, actor);
+    expect(staffView.timeline.some((item) => item.kind === "audit")).toBe(true);
+
+    const viewer = { ...actor, role: "member" as const };
+    // The fixture starts with no linked user.
+    await expect(getBookingDetail(booking.id, viewer)).rejects.toMatchObject({
+      digest: expect.stringContaining("404"),
+    });
+    await sql`update public.members set profile_id = ${actorId} where id = ${memberId}`;
+    try {
+      const ownView = await getBookingDetail(booking.id, viewer);
+      expect(ownView.timeline.some((item) => item.kind === "status")).toBe(true);
+      expect(ownView.timeline.some((item) => item.kind === "audit")).toBe(false);
+    } finally {
+      await sql`update public.members set profile_id = null where id = ${memberId}`;
+    }
+  });
+
   it("loads the renewal workbench through the real database driver", async () => {
     const { listRenewalQueue } = await import("@/modules/renewals/queries");
     const result = await listRenewalQueue({ view: "all", q: "concurrent-member@" });
