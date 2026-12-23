@@ -44,7 +44,7 @@ select member_id, count(*) from public.member_plans
 where status = 'active' group by member_id having count(*) > 1;
 ```
 
-Si hay resultados, conciliar cada caso con su historial antes de crear el índice. La migración falla ante duplicados y conserva los datos. Confirmar que cualquier integración que escriba por la API de datos pase por el servidor y validar las políticas con un perfil suspendido. En Auth, deshabilitar el registro público y configurar un mínimo de ocho caracteres para las contraseñas.
+Si hay resultados, conciliar cada caso con su historial antes de crear el índice. La migración falla ante duplicados y conserva los datos. Confirmar que cualquier integración que escriba por la API de datos pase por el servidor y validar las políticas con un perfil suspendido. En Auth, deshabilitar el registro público, mantener habilitado el proveedor de correo y configurar un mínimo de ocho caracteres para las contraseñas. Comprobar en `/auth/v1/settings` que `disable_signup` y `external.email` sean verdaderos.
 
 - [ ] Stack local sano.
 - [ ] Migraciones locales completas y ordenadas.

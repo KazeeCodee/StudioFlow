@@ -116,10 +116,20 @@ jobs:
           version: 2.109.1
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: supabase start -x analytics,edge-runtime,imgproxy,meta,realtime,studio,vector
+      - run: supabase start -x edge-runtime,imgproxy,logflare,postgres-meta,realtime,studio,vector
       - name: Run Chromium against the ephemeral Supabase stack
         run: |
           supabase status -o env > "$RUNNER_TEMP/supabase.env"
           export NEXT_PUBLIC_SUPABASE_ANON_KEY="$(node --env-file="$RUNNER_TEMP/supabase.env" -p 'process.env.ANON_KEY || ""')"
           export SUPABASE_SERVICE_ROLE_KEY="$(node --env-file="$RUNNER_TEMP/supabase.env" -p 'process.env.SERVICE_ROLE_KEY || ""')"
+          node --input-type=module <<'NODE'
+          const response = await fetch(process.env.NEXT_PUBLIC_SUPABASE_URL + "/auth/v1/settings", {
+            headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY },
+          });
+          if (!response.ok) throw new Error("Cannot read Auth settings: " + response.status);
+          const settings = await response.json();
+          if (settings.disable_signup !== true || settings.external?.email !== true) {
+            throw new Error("Auth must allow email login and block public registration.");
+          }
+          NODE
           npm run test:e2e -- --workers=1

@@ -208,6 +208,7 @@ Configura un ruleset para `master` con pull request obligatorio, al menos una ap
 - `CI / quality`
 - `CI / database`
 - `CI / browser`
+- `CI / browser`
 - `Staging E2E / e2e`
 
 No permitas pushes directos. Railway production debe mantener autodeploy deshabilitado y promocion manual hasta registrar dos releases exitosos con todos los gates.
