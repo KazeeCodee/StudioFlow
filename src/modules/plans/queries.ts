@@ -27,7 +27,7 @@ export async function listActivePlanOptions() {
   const items = await listPlans();
 
   return items
-    .filter((plan) => plan.status === "active" || plan.status === "draft")
+    .filter((plan) => plan.status === "active")
     .map((plan) => ({
       id: plan.id,
       name: plan.name,

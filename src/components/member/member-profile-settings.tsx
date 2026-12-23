@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/forms/action-form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -6,8 +7,8 @@ import type { MemberProfileSnapshot } from "@/modules/member-portal/queries";
 
 type MemberProfileSettingsProps = {
   profile: MemberProfileSnapshot;
-  updateProfileAction?: (formData: FormData) => void | Promise<void>;
-  changePasswordAction?: (formData: FormData) => void | Promise<void>;
+  updateProfileAction?: React.ComponentProps<typeof ActionForm>["action"];
+  changePasswordAction?: React.ComponentProps<typeof ActionForm>["action"];
 };
 
 export function MemberProfileSettings({
@@ -25,7 +26,7 @@ export function MemberProfileSettings({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form action={updateProfileAction} className="space-y-4">
+          <ActionForm action={updateProfileAction} className="space-y-4">
             <input type="hidden" name="redirectTo" value="/member/profile" />
             <div className="space-y-2">
               <Label htmlFor="fullName">Nombre completo</Label>
@@ -40,7 +41,7 @@ export function MemberProfileSettings({
               <Input id="phone" name="phone" defaultValue={profile.phone ?? ""} />
             </div>
             <Button type="submit">Guardar cambios</Button>
-          </form>
+          </ActionForm>
         </CardContent>
       </Card>
 
@@ -52,20 +53,20 @@ export function MemberProfileSettings({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form action={changePasswordAction} className="space-y-4">
+          <ActionForm action={changePasswordAction} className="space-y-4">
             <input type="hidden" name="redirectTo" value="/member/profile" />
             <div className="space-y-2">
               <Label htmlFor="password">Nueva contraseña</Label>
-              <Input id="password" name="password" type="password" />
+              <Input id="password" name="password" type="password" minLength={8} autoComplete="new-password" required />
             </div>
             <div className="space-y-2">
               <Label htmlFor="confirmPassword">Confirmar contraseña</Label>
-              <Input id="confirmPassword" name="confirmPassword" type="password" />
+              <Input id="confirmPassword" name="confirmPassword" type="password" minLength={8} autoComplete="new-password" required />
             </div>
             <Button type="submit" variant="outline">
               Actualizar contraseña
             </Button>
-          </form>
+          </ActionForm>
         </CardContent>
       </Card>
     </div>

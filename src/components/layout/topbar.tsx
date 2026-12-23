@@ -1,4 +1,4 @@
-import { Bell } from "lucide-react";
+import { MobileNav } from "@/components/layout/mobile-nav";
 import { logoutAction } from "@/app/(auth)/actions";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -30,14 +30,6 @@ function getRoleLabel(role: AppRole) {
   }
 }
 
-function getRoleBadgeClass(role: AppRole) {
-  if (role === "member")
-    return "border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-500/30 dark:bg-violet-500/15 dark:text-violet-300";
-  if (role === "super_admin")
-    return "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300";
-  return "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/15 dark:text-blue-300";
-}
-
 function getUserInitials(name: string) {
   return name
     .split(" ")
@@ -53,9 +45,9 @@ export function Topbar({
   logoutFormAction = logoutAction,
 }: TopbarProps) {
   return (
-    <header className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-border/60 bg-background/80 px-4 py-3 backdrop-blur-md lg:px-8">
-      {/* Search */}
-      <div className="relative w-full max-w-sm">
+    <header className="sticky top-0 z-10 flex items-center justify-between gap-1 sm:gap-4 border-b border-border/60 bg-background/80 px-4 py-3 backdrop-blur-md lg:px-8">
+      <MobileNav role={role} />
+      <form role="search" action={role === "member" ? "/member/bookings" : "/admin/bookings"} className="relative min-w-0 flex-1 max-w-sm">
         <svg
           className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
           xmlns="http://www.w3.org/2000/svg"
@@ -72,33 +64,27 @@ export function Topbar({
           />
         </svg>
         <Input
-          aria-label="Buscar"
+          aria-label="Buscar reservas"
+          name="q"
+          type="search"
+          maxLength={100}
           className="h-9 border-border/60 bg-muted/50 pl-8 text-sm placeholder:text-muted-foreground/60 focus:bg-background"
           placeholder={
             role === "member"
-              ? "Buscar reservas..."
-              : "Buscar miembros, reservas, espacios..."
+              ? "Reservas por espacio"
+              : "Buscar reservas…"
           }
         />
-      </div>
+      </form>
 
       {/* Right actions */}
       <div className="flex items-center gap-2">
         <ThemeToggle />
 
-        <Button
-          variant="ghost"
-          size="icon"
-          className="shrink-0 rounded-lg"
-          aria-label="Notificaciones"
-        >
-          <Bell className="h-4 w-4" />
-        </Button>
-
         <div className="mx-1 hidden h-5 w-px bg-border/70 sm:block" aria-hidden="true" />
 
         {/* User pill */}
-        <div className="flex items-center gap-2.5 rounded-xl border border-border/60 bg-card px-2.5 py-1.5">
+        <div className="hidden sm:flex items-center gap-2.5 rounded-xl border border-border/60 bg-card px-2.5 py-1.5">
           <Avatar className="h-7 w-7 shrink-0">
             <AvatarFallback className="bg-primary/15 text-[10px] font-bold text-primary">
               {getUserInitials(user.name)}
@@ -112,11 +98,6 @@ export function Topbar({
               {getRoleLabel(role)}
             </p>
           </div>
-          <span
-            className={`hidden rounded-full border px-2 py-0.5 text-[10px] font-semibold sm:inline ${getRoleBadgeClass(role)}`}
-          >
-            {getRoleLabel(role)}
-          </span>
         </div>
 
         <form action={logoutFormAction}>
@@ -124,7 +105,7 @@ export function Topbar({
             type="submit"
             variant="ghost"
             size="sm"
-            className="hidden rounded-lg text-muted-foreground hover:text-foreground sm:flex"
+            className="rounded-lg text-muted-foreground hover:text-foreground"
             aria-label="Cerrar sesión"
           >
             Salir

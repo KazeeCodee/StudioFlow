@@ -16,7 +16,7 @@ export function ResetPasswordForm({ initialError }: ResetPasswordFormProps) {
   const router = useRouter();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [error, setError] = useState<string | null>(initialError ?? null);
+  const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [isPending, startTransition] = useTransition();
 
@@ -37,9 +37,7 @@ export function ResetPasswordForm({ initialError }: ResetPasswordFormProps) {
         return;
       }
 
-      if (event === "PASSWORD_RECOVERY" || session) {
-        setReady(true);
-      }
+      setReady(event === "PASSWORD_RECOVERY" || Boolean(session));
     });
 
     return () => {
@@ -79,11 +77,11 @@ export function ResetPasswordForm({ initialError }: ResetPasswordFormProps) {
     });
   }
 
-  if (error) {
+  if (initialError) {
     return (
       <Alert variant="destructive">
         <AlertTitle>Enlace no disponible</AlertTitle>
-        <AlertDescription>{error}</AlertDescription>
+        <AlertDescription>{initialError}</AlertDescription>
       </Alert>
     );
   }
@@ -107,6 +105,7 @@ export function ResetPasswordForm({ initialError }: ResetPasswordFormProps) {
           id="password"
           name="password"
           type="password"
+          autoComplete="new-password"
           minLength={8}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
@@ -120,6 +119,7 @@ export function ResetPasswordForm({ initialError }: ResetPasswordFormProps) {
           id="confirmPassword"
           name="confirmPassword"
           type="password"
+          autoComplete="new-password"
           minLength={8}
           value={confirmPassword}
           onChange={(event) => setConfirmPassword(event.target.value)}
@@ -127,6 +127,7 @@ export function ResetPasswordForm({ initialError }: ResetPasswordFormProps) {
         />
       </div>
 
+      {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
       <Button type="submit" className="w-full" disabled={isPending}>
         {isPending ? "Actualizando..." : "Actualizar contraseña"}
       </Button>

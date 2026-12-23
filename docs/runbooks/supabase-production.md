@@ -35,7 +35,16 @@ npx supabase migration list --local
 npm run test:integration
 ```
 
-Confirmar que la lista local contiene, en orden, todas las migraciones versionadas de `supabase/migrations/`, incluida `20260713035853_booking_integrity_and_storage_hardening.sql`.
+Confirmar que la lista local contiene, en orden, todas las migraciones versionadas de `supabase/migrations/`, incluida `20261223134940_protect_server_managed_data.sql`.
+
+Antes de aplicar esta última migración, comprobar si hay planes duplicados.
+
+```sql
+select member_id, count(*) from public.member_plans
+where status = 'active' group by member_id having count(*) > 1;
+```
+
+Si hay resultados, conciliar cada caso con su historial antes de crear el índice. La migración falla ante duplicados y conserva los datos. Confirmar que cualquier integración que escriba por la API de datos pase por el servidor y validar las políticas con un perfil suspendido. En Auth, deshabilitar el registro público y configurar un mínimo de ocho caracteres para las contraseñas.
 
 - [ ] Stack local sano.
 - [ ] Migraciones locales completas y ordenadas.

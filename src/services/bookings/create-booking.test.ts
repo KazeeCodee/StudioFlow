@@ -41,10 +41,15 @@ describe("createBooking", () => {
     status: "active",
   };
 
+  afterEach(() => { vi.useRealTimers(); });
+
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-08-01T12:00:00Z"));
     getActiveMemberPlan.mockResolvedValue({
       id: "plan-1",
+      startsAt: new Date("2026-08-01T00:00:00Z"),
       endsAt: new Date("2026-09-01T00:00:00Z"),
       quotaUsed: 0,
       quotaRemaining: 10,

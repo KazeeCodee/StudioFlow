@@ -133,9 +133,9 @@ export function RenewalsWorkbench({
                   <TableCell className="col-start-2 row-start-1 p-0 md:table-cell md:p-2">
                     <RenewalStatusBadge status={status} />
                   </TableCell>
-                  <TableCell className="col-start-1 p-0 text-sm md:table-cell md:p-2">
-                    <span className="font-medium md:font-normal">{item.planName}</span>
-                    <span className="ml-2 text-xs tabular-nums text-muted-foreground md:ml-0 md:block">{money.format(Number(item.planPrice ?? 0))}</span>
+                  <TableCell className="col-start-1 min-w-0 whitespace-normal p-0 text-sm md:table-cell md:p-2">
+                    <span className="block truncate font-medium md:max-w-64 md:font-normal" title={item.planName}>{item.planName}</span>
+                    <span className="block text-xs tabular-nums text-muted-foreground">{money.format(Number(item.planPrice ?? 0))}</span>
                   </TableCell>
                   <TableCell className="col-start-1 p-0 text-sm tabular-nums md:table-cell md:p-2">
                     {formatStudioDate(item.nextPaymentDueAt)}

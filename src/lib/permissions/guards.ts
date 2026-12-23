@@ -31,6 +31,10 @@ export function canManageStaffUsers(role: AppRole) {
   return configManagerRoles.includes(role);
 }
 
+export function canAssignStaffRole(actor: AppRole, role: AppRole) {
+  return isStaffRole(role) && (actor === "super_admin" || (actor === "admin" && role === "operator"));
+}
+
 export function canRenewPlans(role: AppRole) {
   return configManagerRoles.includes(role);
 }

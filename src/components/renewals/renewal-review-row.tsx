@@ -9,10 +9,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatStudioDate, getStudioDateTimeParts } from "@/lib/datetime";
 import { buildRenewalPreview } from "@/modules/renewals/calendar";
 import {
-  initialRenewalActionState,
+  type RenewalActionState,
   renewMemberPlanAction,
 } from "@/modules/renewals/actions";
 import type { RenewalQueueItem } from "@/modules/renewals/queries";
+
+const initialRenewalActionState: RenewalActionState = { status: "idle", message: "" };
 
 const money = new Intl.NumberFormat("es-AR", {
   style: "currency",

@@ -1,6 +1,5 @@
 import { z } from "zod";
 import {
-  getStudioDateTimeParts,
   parseStudioDateTimeInput,
 } from "@/lib/datetime";
 
@@ -9,7 +8,7 @@ export const renewalViewSchema = z.enum(["pending", "all", "history"]);
 export const renewalFiltersSchema = z.object({
   view: renewalViewSchema.default("pending"),
   q: z.string().trim().max(100).default(""),
-  page: z.coerce.number().int().min(1).default(1),
+  page: z.coerce.number().int().min(1).max(1_000_000).default(1),
 });
 
 const paymentVerifiedSchema = z.preprocess(
@@ -20,15 +19,11 @@ const paymentVerifiedSchema = z.preprocess(
 );
 
 const paidAtSchema = z.preprocess((value) => {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return value;
-  }
-
-  const parsed = parseStudioDateTimeInput(`${value}T00:00`);
-  const { year, month, day } = getStudioDateTimeParts(parsed);
-  const normalized = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-
-  return normalized === value ? parsed : new Date(Number.NaN);
+  if (value instanceof Date) return value;
+  if (typeof value !== "string") return Number.NaN;
+  if (z.iso.datetime({ offset: true }).safeParse(value).success) return value;
+  if (!z.iso.date().safeParse(value).success || Number(value.slice(0, 4)) < 1000) return Number.NaN;
+  return parseStudioDateTimeInput(`${value}T00:00`);
 }, z.coerce.date({ error: "Ingresa la fecha del pago." }));
 
 export const renewalPaymentSchema = z
@@ -37,10 +32,14 @@ export const renewalPaymentSchema = z
     expectedNextPaymentDueAt: z.coerce.date({
       error: "La fecha esperada del plan no es valida.",
     }),
-    amountReceived: z.coerce
-      .number({ error: "Ingresa el importe recibido." })
+    amountReceived: z.union([
+      z.number(),
+      z.string().trim().regex(/^\d+(?:[.,]\d{1,2})?$/, "Ingresá un importe con hasta dos decimales.")
+        .transform((amount) => Number(amount.replace(",", "."))),
+    ], { error: "Ingresá el importe recibido." }).pipe(z.number()
+      .multipleOf(0.01, "El importe admite hasta dos decimales.")
       .min(0, "El importe recibido no puede ser negativo.")
-      .max(99_999_999.99, "El importe recibido es demasiado alto."),
+      .max(99_999_999.99, "El importe recibido es demasiado alto.")),
     currency: z.literal("ARS").default("ARS"),
     paymentMethod: z.enum([
       "bank_transfer",
@@ -48,7 +47,7 @@ export const renewalPaymentSchema = z
       "card",
       "other",
     ]),
-    paidAt: paidAtSchema,
+    paidAt: paidAtSchema.refine((date) => date.getTime() <= Date.now(), "La fecha del pago no puede estar en el futuro."),
     externalReference: z.string().trim().max(120).optional(),
     notes: z.string().trim().max(500).optional(),
     paymentVerified: paymentVerifiedSchema,

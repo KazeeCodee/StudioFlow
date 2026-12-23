@@ -48,6 +48,7 @@ export const staffUserUpdateSchema = z.object({
   password: z
     .string()
     .trim()
+    .refine((value) => !value || value.length >= 8, "La contraseña debe tener al menos 8 caracteres.")
     .optional()
     .transform((value) => (value && value.length > 0 ? value : undefined)),
 });

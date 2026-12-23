@@ -1,7 +1,9 @@
 "use client";
 
+import { ActionForm } from "@/components/forms/action-form";
 import { useEffect, useState } from "react";
-import { addDays, format, getDay, parse, startOfToday } from "date-fns";
+import { formatStudioDateTimeInputValue, parseStudioDateTimeInput } from "@/lib/datetime";
+import { addDays, format, getDay, parse } from "date-fns";
 import { es } from "date-fns/locale";
 import { ArrowRight, CalendarIcon, Clock, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -56,7 +58,7 @@ export function SmartBookingForm({ spaceOptions, preselectedSpaceId }: SmartBook
     return rules.some((rule) => rule.isActive && rule.dayOfWeek === dayOfWeek);
   }
 
-  const today = startOfToday();
+  const today = parseSelectedDate(formatStudioDateTimeInputValue(new Date()).slice(0, 10));
   const dateOptions = Array.from({ length: 30 }).map((_, index) => addDays(today, index));
 
   useEffect(() => {
@@ -83,10 +85,10 @@ export function SmartBookingForm({ spaceOptions, preselectedSpaceId }: SmartBook
           throw new Error("invalid availability response");
         }
 
-        setStartTimeOptions(body.startTimes);
+        if (!controller.signal.aborted) setStartTimeOptions(body.startTimes);
       })
       .catch((error: unknown) => {
-        if (error instanceof DOMException && error.name === "AbortError") {
+        if (controller.signal.aborted || (error instanceof DOMException && error.name === "AbortError")) {
           return;
         }
 
@@ -107,11 +109,9 @@ export function SmartBookingForm({ spaceOptions, preselectedSpaceId }: SmartBook
   let endsAtStr = "";
 
   if (selectedDate && selectedStartTime && durationHours) {
-    const startObj = parse(`${selectedDate} ${selectedStartTime}`, "yyyy-MM-dd HH:mm", new Date());
-    const endObj = new Date(startObj.getTime() + durationHours * 60 * 60 * 1000);
-
-    startsAtStr = format(startObj, "yyyy-MM-dd'T'HH:mm");
-    endsAtStr = format(endObj, "yyyy-MM-dd'T'HH:mm");
+    startsAtStr = selectedDate + "T" + selectedStartTime;
+    const start = parseStudioDateTimeInput(startsAtStr);
+    endsAtStr = formatStudioDateTimeInputValue(new Date(start.getTime() + durationHours * 3_600_000));
   }
 
   return (
@@ -121,17 +121,17 @@ export function SmartBookingForm({ spaceOptions, preselectedSpaceId }: SmartBook
           <div>
             <h3 className="text-xl font-semibold tracking-tight">Detalles de tu reserva</h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              Elegí el espacio, la fecha y la duración para consultar horarios reales.
+              Elegí el espacio, la fecha y la duración. Los horarios son de Buenos Aires.
             </p>
           </div>
 
-          <form action={createMemberBookingAction} className="space-y-6">
+          <ActionForm action={createMemberBookingAction} className="space-y-6">
             <input type="hidden" name="startsAt" value={startsAtStr} />
             <input type="hidden" name="endsAt" value={endsAtStr} />
 
             <div className="space-y-3">
               <Label htmlFor="spaceId" className="text-sm font-semibold">
-                1. Que espacio buscas?
+                1. ¿Qué espacio buscás?
               </Label>
               <div className="relative">
                 <select
@@ -151,7 +151,7 @@ export function SmartBookingForm({ spaceOptions, preselectedSpaceId }: SmartBook
                   required
                 >
                   <option value="" disabled>
-                    Selecciona un espacio...
+                    Seleccioná un espacio...
                   </option>
                   {spaceOptions.map((space) => (
                     <option key={space.id} value={space.id}>
@@ -168,7 +168,7 @@ export function SmartBookingForm({ spaceOptions, preselectedSpaceId }: SmartBook
             {selectedSpace && (
               <div className="animate-in space-y-3 fade-in slide-in-from-top-2">
                 <Label htmlFor="date" className="text-sm font-semibold">
-                  2. Que dia quieres ir?
+                  2. ¿Qué día querés ir?
                 </Label>
                 <div className="relative">
                   <select
@@ -185,7 +185,7 @@ export function SmartBookingForm({ spaceOptions, preselectedSpaceId }: SmartBook
                     required
                   >
                     <option value="" disabled>
-                      Elige una fecha habilitada...
+                      Elegí una fecha habilitada...
                     </option>
                     {dateOptions.map((date) => {
                       const dateStr = format(date, "yyyy-MM-dd");
@@ -316,7 +316,7 @@ export function SmartBookingForm({ spaceOptions, preselectedSpaceId }: SmartBook
                 </p>
               </div>
             )}
-          </form>
+          </ActionForm>
         </div>
 
         <div className="flex flex-col items-center justify-center border-t border-border/60 bg-muted/30 p-6 text-center md:border-l md:border-t-0 md:p-8">
@@ -362,7 +362,7 @@ export function SmartBookingForm({ spaceOptions, preselectedSpaceId }: SmartBook
                 <CalendarIcon className="h-6 w-6 text-muted-foreground" />
               </div>
               <p className="text-sm font-medium text-foreground">
-                Selecciona un espacio en el formulario para empezar
+                Seleccioná un espacio en el formulario para empezar
               </p>
             </div>
           )}

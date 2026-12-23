@@ -19,7 +19,7 @@ El MVP cubre reservas sin solapamientos, control de cupos, planes, renovaciones 
 
 ## Requisitos
 
-- Node.js 20+
+- Node.js 22.x
 - npm 10+
 - un proyecto de Supabase
 - base Postgres accesible desde `DATABASE_URL`
@@ -44,40 +44,42 @@ Variables operativas:
 - `APP_URL`
 - `CSP_REPORT_ONLY` (`true` en staging durante el ajuste de la política; `false` en producción)
 - `CRON_SECRET`
+- `REDIS_URL` (necesario para iniciar sesión y recuperar contraseñas)
 - `DATABASE_POOL_MAX`
-- `EMAIL_TRANSPORT_MODE`
+- `EMAIL_TRANSPORT_MODE` (obligatorio en producción)
 - `EMAIL_FROM`
 - `RESEND_API_KEY`
 - `USE_NEXT_RSPACK`
 
 Recomendaciones:
 
-- en desarrollo/E2E dejÃ¡ `DATABASE_POOL_MAX=1` para evitar agotar conexiones en bases chicas
-- `USE_NEXT_RSPACK=false` mantiene el camino estable por defecto; activalo solo si querÃ©s probar el bundler experimental
+- en desarrollo/E2E dejá `DATABASE_POOL_MAX=1` para evitar agotar conexiones en bases chicas
+- `USE_NEXT_RSPACK=false` mantiene el camino estable por defecto; activalo solo si querés probar el bundler experimental
 
 ## Instalación
 
 ```bash
-npm install
+npm ci
 ```
 
 ## Base de datos y storage
 
-Este repo ya incluye migraciones en [`supabase/migrations`](/E:/Proyectos/GitHub/StudioFlow/supabase/migrations).
+Este repo ya incluye migraciones en [`supabase/migrations`](supabase/migrations).
 
 Aplicalas en orden sobre tu proyecto de Supabase:
 
 1. `0000_polite_supreme_intelligence.sql`
 2. `0001_faulty_dakota_north.sql`
-3. `0002_production_security_hardening.sql`
-4. `0003_space_images_storage_bucket.sql`
-5. `0004_spaces_gallery_and_videos.sql`
+3. `0004_spaces_gallery_and_videos.sql`
+4. `0005_multiple_space_availability_ranges.sql`
+5. `0006_renewal_payment_evidence.sql`
+6. `20260401140802_production_security_hardening.sql`
+7. `20260401150631_space_images_storage_bucket.sql`
+8. `20260713035853_booking_integrity_and_storage_hardening.sql`
+9. `20261223134940_protect_server_managed_data.sql`
 
-Notas:
+En una base existente compará el historial con los archivos del repo y aplicá sólo las versiones pendientes. Revisá [la guía de migración](docs/runbooks/supabase-production.md) antes de promover. El último cambio exige un único plan activo por miembro y reserva las escrituras a la conexión del servidor. La aplicación usa Supabase Auth para iniciar sesión y PostgreSQL para operar los datos.
 
-- `0002` habilita RLS y políticas mínimas para staff/member.
-- `0003` crea el bucket público `uploads` para imágenes.
-- `0004` agrega galería de imágenes y videos de YouTube a `spaces`.
 - El bucket `uploads` acepta solamente JPG/JPEG, PNG, GIF y WebP de hasta 5 MB.
 - Antes de endurecer un bucket existente, listá y exportá cualquier SVG. Las copias de la base de datos no restauran objetos eliminados de Storage.
 
@@ -124,12 +126,12 @@ El repo incluye configuracion como codigo para dos servicios Railway:
 - `railway.toml`: servicio web persistente, healthcheck `/api/health/ready` y timeout de 300 segundos
 - `railway.cron.toml`: cron diario `0 12 * * *` UTC que ejecuta `scripts/run-notifications-cron.mjs` y termina
 - `nixpacks.toml`: compatibilidad con deployments existentes; los servicios nuevos usan Railpack
-- `.nvmrc` y `package.json` fijan Node 20
+- `.nvmrc` y `package.json` fijan Node 22
 - el build standalone copia `public` y `.next/static` dentro de `.next/standalone`
 
 En Railway, el servicio web usa el archivo por defecto `/railway.toml`. El servicio cron debe apuntar su Config File Path a `/railway.cron.toml`. Mantené una sola replica web para el primer release y no asignes un dominio publico al servicio cron.
 
-Variables minimas a cargar en Railway:
+Variables mínimas de Railway para el servicio web:
 
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
@@ -137,13 +139,13 @@ Variables minimas a cargar en Railway:
 - `DATABASE_URL`
 - `APP_URL`
 - `CRON_SECRET`
+- `REDIS_URL` (necesario para iniciar sesión y recuperar contraseñas)
+- `EMAIL_TRANSPORT_MODE`
 
 Variables recomendadas:
 
 - `DATABASE_POOL_MAX=5` como punto de partida; validalo contra el limite de conexiones del proyecto Supabase
-- `EMAIL_TRANSPORT_MODE`
-- `EMAIL_FROM`
-- `RESEND_API_KEY`
+- `EMAIL_FROM` y `RESEND_API_KEY` si usás Resend
 - `USE_NEXT_RSPACK=false`
 
 Para el runtime web, copiá desde Supabase el connection string de **Shared Pooler / Session mode** (puerto `5432`) y exigí SSL. La forma esperada es:
@@ -188,7 +190,9 @@ Cada spec limpia sus usuarios/registros en `finally` y cierra su cliente SQL. Si
 
 ### CI y gates de release
 
-El workflow `CI` ejecuta con Node 20: instalacion reproducible, auditoria de dependencias de produccion, lint, unitarios, integracion sobre Supabase local, cobertura y build. El baseline medido el 2026-07-14 es:
+La prueba `browser` arranca un Supabase temporal y Redis en el runner de GitHub. El modo `local-ci` valida que todos los destinos sean locales y que el envío de correo esté desactivado. La prueba contra staging conserva sus propias credenciales y validaciones.
+
+El workflow `CI` ejecuta con Node 22: instalacion reproducible, auditoria de dependencias de produccion, lint, unitarios, integracion sobre Supabase local, cobertura y build. El baseline medido el 2026-07-14 es:
 
 | Metrica | Baseline / umbral |
 | --- | ---: |
@@ -203,6 +207,7 @@ Configura un ruleset para `master` con pull request obligatorio, al menos una ap
 
 - `CI / quality`
 - `CI / database`
+- `CI / browser`
 - `Staging E2E / e2e`
 
 No permitas pushes directos. Railway production debe mantener autodeploy deshabilitado y promocion manual hasta registrar dos releases exitosos con todos los gates.

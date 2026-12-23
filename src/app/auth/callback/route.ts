@@ -5,14 +5,23 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 function buildRedirectUrl(request: NextRequest, pathname: string, error?: string) {
   const redirectUrl = request.nextUrl.clone();
-  redirectUrl.pathname = pathname;
-  redirectUrl.search = "";
+  const target = new URL(pathname, request.nextUrl.origin);
+  redirectUrl.pathname = target.pathname;
+  redirectUrl.search = target.search;
+  redirectUrl.hash = target.hash;
 
   if (error) {
     redirectUrl.searchParams.set("error", error);
   }
 
   return redirectUrl;
+}
+
+function redirectWithoutCache(url: URL) {
+  const response = NextResponse.redirect(url);
+  response.headers.set("Cache-Control", "private, no-store");
+  response.headers.set("Referrer-Policy", "no-referrer");
+  return response;
 }
 
 export async function GET(request: NextRequest) {
@@ -29,7 +38,7 @@ export async function GET(request: NextRequest) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
 
     if (!error) {
-      return NextResponse.redirect(buildRedirectUrl(request, nextPath));
+      return redirectWithoutCache(buildRedirectUrl(request, nextPath));
     }
   }
 
@@ -40,11 +49,11 @@ export async function GET(request: NextRequest) {
     });
 
     if (!error) {
-      return NextResponse.redirect(buildRedirectUrl(request, nextPath));
+      return redirectWithoutCache(buildRedirectUrl(request, nextPath));
     }
   }
 
-  return NextResponse.redirect(
+  return redirectWithoutCache(
     buildRedirectUrl(request, nextPath, "auth_callback_failed"),
   );
 }

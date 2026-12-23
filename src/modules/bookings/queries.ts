@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, lt, ne } from "drizzle-orm";
+import { and, desc, eq, gt, ilike, inArray, lt, ne, or } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { formatStudioDateTime, parseStudioDateTimeInput } from "@/lib/datetime";
 import { getDb } from "@/lib/db";
@@ -165,6 +165,7 @@ export async function listBookingMemberOptions() {
       and(eq(memberPlans.memberId, members.id), eq(memberPlans.status, "active")),
     )
     .innerJoin(plans, eq(plans.id, memberPlans.planId))
+    .where(and(eq(members.status, "active"), gt(memberPlans.endsAt, new Date())))
     .orderBy(members.fullName);
 }
 
@@ -198,6 +199,8 @@ export async function getActiveMemberPlan(
       status: memberPlans.status,
       startsAt: memberPlans.startsAt,
       endsAt: memberPlans.endsAt,
+      maxBookingsPerDay: plans.maxBookingsPerDay,
+      maxBookingsPerWeek: plans.maxBookingsPerWeek,
       quotaTotal: memberPlans.quotaTotal,
       quotaUsed: memberPlans.quotaUsed,
       quotaRemaining: memberPlans.quotaRemaining,
@@ -206,7 +209,8 @@ export async function getActiveMemberPlan(
     })
     .from(memberPlans)
     .innerJoin(plans, eq(plans.id, memberPlans.planId))
-    .where(and(eq(memberPlans.memberId, memberId), eq(memberPlans.status, "active")))
+    .innerJoin(members, eq(members.id, memberPlans.memberId))
+    .where(and(eq(memberPlans.memberId, memberId), eq(memberPlans.status, "active"), eq(members.status, "active")))
     .limit(1);
 
   return memberPlan ?? null;
@@ -279,7 +283,7 @@ export async function getAvailableStartTimesForSpace({
   }
 
   if (durationHours < space.minBookingHours || durationHours > space.maxBookingHours) {
-    throw new Error("La duracion no respeta los limites del espacio.");
+    return [];
   }
 
   const dayStartsAt = parseStudioDateTimeInput(`${date}T00:00`);
@@ -292,6 +296,7 @@ export async function getAvailableStartTimesForSpace({
     getOverlappingBookings(spaceId, bookingSearchStartsAt, bookingSearchEndsAt),
   ]);
 
+  const now = Date.now();
   return generateAvailableStartTimes({
     date,
     durationHours,
@@ -299,7 +304,7 @@ export async function getAvailableStartTimesForSpace({
     blocks,
     bookings: activeBookings,
     bookingBufferHours: settings.bookingBufferHours,
-  });
+  }).filter((time) => parseStudioDateTimeInput(date + "T" + time).getTime() > now);
 }
 
 export async function getOverlappingSpaceBlocks(
@@ -382,7 +387,11 @@ export async function getOverlappingBookingsExcludingCurrent(
     );
 }
 
-export async function listAdminBookings() {
+function searchPattern(query: string) {
+  return "%" + query.replace(/[\\%_]/g, (char) => "\\" + char) + "%";
+}
+
+export async function listAdminBookings(query = "") {
   const db = getDb();
 
   return db
@@ -399,6 +408,10 @@ export async function listAdminBookings() {
     .from(bookings)
     .innerJoin(members, eq(members.id, bookings.memberId))
     .innerJoin(spaces, eq(spaces.id, bookings.spaceId))
+    .where(query ? or(
+      ilike(members.fullName, searchPattern(query)),
+      ilike(spaces.name, searchPattern(query)),
+    ) : undefined)
     .orderBy(desc(bookings.startsAt));
 }
 
@@ -478,7 +491,7 @@ export async function listCalendarEntries({
   ].sort((a, b) => a.start.localeCompare(b.start));
 }
 
-export async function listMemberBookings(profileId: string) {
+export async function listMemberBookings(profileId: string, query = "") {
   const member = await getMemberByProfileId(profileId);
 
   if (!member) {
@@ -497,7 +510,10 @@ export async function listMemberBookings(profileId: string) {
     })
     .from(bookings)
     .innerJoin(spaces, eq(spaces.id, bookings.spaceId))
-    .where(eq(bookings.memberId, member.id))
+    .where(and(
+      eq(bookings.memberId, member.id),
+      query ? ilike(spaces.name, searchPattern(query)) : undefined,
+    ))
     .orderBy(desc(bookings.startsAt));
 }
 
@@ -517,8 +533,9 @@ export async function getBookingForCancellation(
       cancellationReason: bookings.cancellationReason,
       memberProfileId: members.profileId,
       cancellationPolicyHours: plans.cancellationPolicyHours,
-      memberPlanQuotaRemaining: memberPlans.quotaRemaining,
-      memberPlanQuotaUsed: memberPlans.quotaUsed,
+      updatedAt: bookings.updatedAt,
+      lastRenewedAt: memberPlans.lastRenewedAt,
+      memberPlanStatus: memberPlans.status,
     })
     .from(bookings)
     .innerJoin(members, eq(members.id, bookings.memberId))
@@ -546,6 +563,14 @@ export async function getBookingForReschedule(
       durationHours: bookings.durationHours,
       status: bookings.status,
       quotaConsumed: bookings.quotaConsumed,
+      updatedAt: bookings.updatedAt,
+      lastRenewedAt: memberPlans.lastRenewedAt,
+      memberPlanStatus: memberPlans.status,
+      memberStatus: members.status,
+      planStartsAt: memberPlans.startsAt,
+      planEndsAt: memberPlans.endsAt,
+      maxBookingsPerDay: plans.maxBookingsPerDay,
+      maxBookingsPerWeek: plans.maxBookingsPerWeek,
       memberPlanQuotaRemaining: memberPlans.quotaRemaining,
       memberPlanQuotaUsed: memberPlans.quotaUsed,
       cancellationPolicyHours: plans.cancellationPolicyHours,

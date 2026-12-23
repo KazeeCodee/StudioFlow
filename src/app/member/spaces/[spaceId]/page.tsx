@@ -1,3 +1,4 @@
+import { requireMemberContext } from "@/modules/auth/queries";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
@@ -51,6 +52,7 @@ export async function generateMetadata({ params }: SpaceDetailPageProps) {
 }
 
 export default async function MemberSpaceDetailPage({ params }: SpaceDetailPageProps) {
+  await requireMemberContext();
   const { spaceId } = await params;
   const space = await getPublicSpaceDetail(spaceId).catch(() => null);
 

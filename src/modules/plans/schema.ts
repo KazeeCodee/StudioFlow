@@ -8,7 +8,7 @@ export const planSchema = z.object({
   durationValue: z.coerce.number().int().min(1),
   quotaAmount: z.coerce.number().int().min(1),
   price: z
-    .union([z.coerce.number().min(0), z.literal("")])
+    .union([z.literal(""), z.coerce.number().min(0)])
     .transform((value) => (value === "" ? null : value)),
   cancellationPolicyHours: z.coerce.number().int().min(0).default(24),
   maxBookingsPerDay: z

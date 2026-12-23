@@ -23,7 +23,7 @@ export default async function AdminUsersPage() {
         </p>
       </div>
 
-      <AdminStaffUsers users={users} currentUserId={profile.id} />
+      <AdminStaffUsers users={users} currentUserId={profile.id} currentRole={profile.role} />
     </div>
   );
 }

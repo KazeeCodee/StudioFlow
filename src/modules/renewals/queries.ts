@@ -7,7 +7,6 @@ import {
   ilike,
   lt,
   or,
-  sql,
 } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import {
@@ -90,7 +89,7 @@ export async function listRenewalQueue(
   const settings = await getOperationalSettings();
   const renewalWindowDays =
     options.renewalWindowDays ?? settings.renewalWindowDays;
-  const { todayStart, tomorrowStart, pendingEndExclusive } =
+  const { todayStart, pendingEndExclusive } =
     getRenewalQueueBoundaries(now, renewalWindowDays);
   const searchPattern = `%${input.q}%`;
   const searchCondition = input.q
@@ -106,20 +105,24 @@ export async function listRenewalQueue(
       : undefined;
   const listCondition = and(
     eq(memberPlans.status, "active"),
+    eq(members.status, "active"),
     queueCondition,
     searchCondition,
   );
   const allActiveCondition = and(
     eq(memberPlans.status, "active"),
+    eq(members.status, "active"),
     searchCondition,
   );
   const pendingCondition = and(
     eq(memberPlans.status, "active"),
+    eq(members.status, "active"),
     lt(memberPlans.nextPaymentDueAt, pendingEndExclusive),
     searchCondition,
   );
   const overdueCondition = and(
     eq(memberPlans.status, "active"),
+    eq(members.status, "active"),
     lt(memberPlans.nextPaymentDueAt, todayStart),
     searchCondition,
   );
@@ -148,14 +151,9 @@ export async function listRenewalQueue(
     .innerJoin(plans, eq(plans.id, memberPlans.planId))
     .where(listCondition)
     .orderBy(
-      sql<number>`case
-        when ${memberPlans.nextPaymentDueAt} < ${todayStart} then 0
-        when ${memberPlans.nextPaymentDueAt} < ${tomorrowStart} then 1
-        when ${memberPlans.nextPaymentDueAt} < ${pendingEndExclusive} then 2
-        else 3
-      end`,
       asc(memberPlans.nextPaymentDueAt),
       asc(members.fullName),
+      asc(memberPlans.id),
     )
     .limit(input.pageSize)
     .offset((input.page - 1) * input.pageSize);

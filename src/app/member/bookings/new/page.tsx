@@ -1,3 +1,4 @@
+import { requireMemberContext } from "@/modules/auth/queries";
 import { listSmartBookingSpaceOptions } from "@/modules/bookings/queries";
 import { SmartBookingForm } from "@/components/forms/smart-booking-form";
 
@@ -6,6 +7,7 @@ type PageProps = {
 };
 
 export default async function NewMemberBookingPage({ searchParams }: PageProps) {
+  await requireMemberContext();
   const { spaceId } = await searchParams;
   const spaceOptions = await listSmartBookingSpaceOptions();
 

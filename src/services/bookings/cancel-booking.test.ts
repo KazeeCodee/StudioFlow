@@ -36,6 +36,7 @@ describe("cancelBooking", () => {
       memberPlanId: "member-plan-1",
       startsAt: new Date("2026-08-03T13:00:00Z"),
       status: "confirmed",
+      memberPlanStatus: "active",
       quotaConsumed: 1,
       cancellationPolicyHours: 24,
       memberPlanQuotaRemaining: 9,

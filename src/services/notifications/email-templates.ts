@@ -38,6 +38,11 @@ type SystemTestEmailInput = {
   transportMode: "log" | "resend";
 };
 
+function escapeHtml(value: string) {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+}
+
 function renderReminderReasonText(reasons: ReminderReason[], quotaRemaining: number) {
   const lines: string[] = [];
 
@@ -60,7 +65,7 @@ export function renderStaffDigestEmail({
 }: StaffDigestEmailInput): EmailContent {
   const subject = `StudioFlow: ${upcomingRenewalsCount} renovaciones y ${lowQuotaCount} cupos criticos`;
   const text = `Hola ${recipientName},\n\nTenes ${upcomingRenewalsCount} renovaciones proximas y ${lowQuotaCount} miembros con cupos criticos.\n\nRevisalo en ${appUrl}/admin/renewals`;
-  const html = `<p>Hola ${recipientName},</p><p>Tenes <strong>${upcomingRenewalsCount}</strong> renovaciones proximas y <strong>${lowQuotaCount}</strong> miembros con cupos criticos.</p><p>Revisalo en <a href="${appUrl}/admin/renewals">${appUrl}/admin/renewals</a>.</p>`;
+  const html = `<p>Hola ${escapeHtml(recipientName)},</p><p>Tenes <strong>${upcomingRenewalsCount}</strong> renovaciones proximas y <strong>${lowQuotaCount}</strong> miembros con cupos criticos.</p><p>Revisalo en <a href="${escapeHtml(appUrl)}/admin/renewals">${escapeHtml(appUrl)}/admin/renewals</a>.</p>`;
 
   return { subject, text, html };
 }
@@ -77,7 +82,7 @@ export function renderMemberReminderEmail({
   const reasonText = renderReminderReasonText(reasons, quotaRemaining);
   const nextControl = formatStudioDayMonth(nextPaymentDueAt);
   const text = `Hola ${memberName},\n\n${reasonText}\nTu proximo control es el ${nextControl}.\n\nPodes revisar tu cuenta en ${appUrl}.`;
-  const html = `<p>Hola ${memberName},</p><p>${reasonText}</p><p>Tu proximo control es el <strong>${nextControl}</strong>.</p><p>Podes revisar tu cuenta en <a href="${appUrl}">${appUrl}</a>.</p>`;
+  const html = `<p>Hola ${escapeHtml(memberName)},</p><p>${reasonText}</p><p>Tu proximo control es el <strong>${nextControl}</strong>.</p><p>Podes revisar tu cuenta en <a href="${escapeHtml(appUrl)}">${escapeHtml(appUrl)}</a>.</p>`;
 
   return { subject, text, html };
 }
@@ -94,7 +99,7 @@ export function renderBookingTransactionalEmail({
   const startLabel = formatStudioDateTime(startsAt);
   const endLabel = formatStudioDateTime(endsAt);
   const text = `Hola ${memberName},\n\nTu reserva en ${spaceName} fue ${actionLabel}.\nHorario vigente: ${startLabel} a ${endLabel}.\n\nPuedes revisar el detalle en ${appUrl}/member/bookings.`;
-  const html = `<p>Hola ${memberName},</p><p>Tu reserva en <strong>${spaceName}</strong> fue <strong>${actionLabel}</strong>.</p><p>Horario vigente: <strong>${startLabel}</strong> a <strong>${endLabel}</strong>.</p><p>Puedes revisar el detalle en <a href="${appUrl}/member/bookings">${appUrl}/member/bookings</a>.</p>`;
+  const html = `<p>Hola ${escapeHtml(memberName)},</p><p>Tu reserva en <strong>${escapeHtml(spaceName)}</strong> fue <strong>${actionLabel}</strong>.</p><p>Horario vigente: <strong>${startLabel}</strong> a <strong>${endLabel}</strong>.</p><p>Puedes revisar el detalle en <a href="${escapeHtml(appUrl)}/member/bookings">${escapeHtml(appUrl)}/member/bookings</a>.</p>`;
 
   return { subject, text, html };
 }
@@ -115,7 +120,7 @@ export function renderRenewalTransactionalEmail({
   const subject = `StudioFlow: tu plan ${planName} fue renovado`;
   const nextControl = formatStudioDayMonth(nextPaymentDueAt);
   const text = `Hola ${memberName},\n\nTu plan ${planName} fue renovado correctamente.\nNuevo proximo control: ${nextControl}.\nCupos disponibles: ${quotaRemaining}.\n\nPodes revisarlo en ${appUrl}/member/plan`;
-  const html = `<p>Hola ${memberName},</p><p>Tu plan <strong>${planName}</strong> fue renovado correctamente.</p><p>Nuevo proximo control: <strong>${nextControl}</strong>.</p><p>Cupos disponibles: <strong>${quotaRemaining}</strong>.</p><p>Podes revisarlo en <a href="${appUrl}/member/plan">${appUrl}/member/plan</a>.</p>`;
+  const html = `<p>Hola ${escapeHtml(memberName)},</p><p>Tu plan <strong>${escapeHtml(planName)}</strong> fue renovado correctamente.</p><p>Nuevo proximo control: <strong>${nextControl}</strong>.</p><p>Cupos disponibles: <strong>${quotaRemaining}</strong>.</p><p>Podes revisarlo en <a href="${escapeHtml(appUrl)}/member/plan">${escapeHtml(appUrl)}/member/plan</a>.</p>`;
 
   return { subject, text, html };
 }
@@ -127,7 +132,7 @@ export function renderSystemTestEmail({
 }: SystemTestEmailInput): EmailContent {
   const subject = "StudioFlow: prueba de notificaciones";
   const text = `Hola ${recipientName},\n\nEste es un correo de prueba para validar la configuracion de notificaciones de StudioFlow.\nModo de transporte activo: ${transportMode}.\n\nPanel administrativo: ${appUrl}/admin/settings`;
-  const html = `<p>Hola ${recipientName},</p><p>Este es un correo de prueba para validar la configuracion de notificaciones de <strong>StudioFlow</strong>.</p><p>Modo de transporte activo: <strong>${transportMode}</strong>.</p><p>Puedes volver al panel desde <a href="${appUrl}/admin/settings">${appUrl}/admin/settings</a>.</p>`;
+  const html = `<p>Hola ${escapeHtml(recipientName)},</p><p>Este es un correo de prueba para validar la configuracion de notificaciones de <strong>StudioFlow</strong>.</p><p>Modo de transporte activo: <strong>${transportMode}</strong>.</p><p>Puedes volver al panel desde <a href="${escapeHtml(appUrl)}/admin/settings">${escapeHtml(appUrl)}/admin/settings</a>.</p>`;
 
   return { subject, text, html };
 }

@@ -73,7 +73,7 @@ function RenewalsHeader({ pendingCount }: { pendingCount?: number }) {
       {pendingCount !== undefined ? (
         <p className="text-sm text-muted-foreground">
           <span className="font-semibold tabular-nums text-foreground">{pendingCount}</span>{" "}
-          requieren atención
+          {pendingCount === 1 ? "requiere atención" : "requieren atención"}
         </p>
       ) : null}
     </header>

@@ -10,27 +10,27 @@ import { loginAction } from "@/app/(auth)/actions";
 
 export const metadata: Metadata = {
   title: "Ingresar",
-  description: "Acceso para gestionar reservas, membresias y operacion diaria.",
+  description: "Acceso para gestionar reservas, membresías y operación diaria.",
 };
 
 const errorMessages: Record<string, { title: string; description: string }> = {
   invalid_credentials: {
-    title: "Credenciales invalidas",
-    description: "Revisa el email y la contrasena e intenta nuevamente.",
+    title: "Credenciales inválidas",
+    description: "Revisá el email y la contraseña e intentá nuevamente.",
   },
   profile_not_found: {
     title: "Acceso incompleto",
     description:
-      "Tu usuario existe pero todavia no tiene un perfil operativo asignado.",
+      "Tu usuario existe pero todavía no tiene un perfil operativo asignado.",
   },
   missing_credentials: {
     title: "Faltan datos",
-    description: "Necesitamos email y contrasena para iniciar sesion.",
+    description: "Necesitamos email y contraseña para iniciar sesión.",
   },
   account_inactive: {
     title: "Cuenta no disponible",
     description:
-      "Tu cuenta esta inactiva o suspendida. Contacta a un administrador.",
+      "Tu cuenta está inactiva o suspendida. Contactá a un administrador.",
   },
   rate_limited: {
     title: "Demasiados intentos",
@@ -44,8 +44,8 @@ const errorMessages: Record<string, { title: string; description: string }> = {
 
 const statusMessages: Record<string, { title: string; description: string }> = {
   password_reset: {
-    title: "Contrasena actualizada",
-    description: "Ya podes ingresar con tu nueva contrasena.",
+    title: "Contraseña actualizada",
+    description: "Ya podés ingresar con tu nueva contraseña.",
   },
 };
 
@@ -61,17 +61,17 @@ const features = [
   {
     icon: CalendarDays,
     title: "Agenda centralizada",
-    desc: "Visualiza disponibilidad por espacio y horario antes de confirmar cada reserva.",
+    desc: "Visualizá disponibilidad por espacio y horario antes de confirmar cada reserva.",
   },
   {
     icon: Users,
-    title: "Membresias bajo control",
-    desc: "Administra planes, renovaciones y cuotas disponibles sin planillas paralelas.",
+    title: "Membresías bajo control",
+    desc: "Administrá planes, renovaciones y cupos disponibles sin planillas paralelas.",
   },
   {
     icon: CheckCircle2,
-    title: "Operacion mas clara",
-    desc: "Detecta vencimientos, ocupacion y pendientes desde un solo panel.",
+    title: "Operación más clara",
+    desc: "Detectá vencimientos, ocupación y pendientes desde un solo panel.",
   },
 ];
 
@@ -128,7 +128,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           <div className="space-y-8">
             <div className="space-y-4">
               <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
-                Software de gestion
+                Software de gestión
               </p>
               <h1 className="text-4xl font-bold leading-tight tracking-tight text-white xl:text-5xl">
                 Gestioná reservas, membresías y operación diaria desde una sola
@@ -161,8 +161,8 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           <dl className="grid grid-cols-3 gap-3">
             {[
               { label: "Reservas", value: "Ordenadas" },
-              { label: "Membresias", value: "Activas" },
-              { label: "Operacion", value: "Visible" },
+              { label: "Membresías", value: "Activas" },
+              { label: "Operación", value: "Visible" },
             ].map((stat) => (
               <div
                 key={stat.label}
@@ -246,7 +246,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <Label htmlFor="password" className="text-sm font-medium">
-                  Contrasena
+                  Contraseña
                 </Label>
                 <Button
                   asChild

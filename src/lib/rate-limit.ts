@@ -62,7 +62,12 @@ async function getRedisClient() {
         },
         url: redisUrl,
       });
-      client.on("error", () => undefined);
+      client.on("error", () => {
+        if (!client.isOpen) redisClientPromise = null;
+      });
+      // With reconnectStrategy disabled, discard a closed connection so the next
+      // request can recover after Redis becomes available again.
+      client.on("end", () => { redisClientPromise = null; });
       await client.connect();
       return client;
     })().catch((error) => {

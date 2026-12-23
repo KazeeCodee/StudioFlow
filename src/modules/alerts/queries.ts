@@ -43,6 +43,7 @@ export async function listRenewalAlerts({
       .where(
         and(
           eq(memberPlans.status, "active"),
+          eq(members.status, "active"),
           gte(memberPlans.nextPaymentDueAt, now),
           lte(memberPlans.nextPaymentDueAt, renewalWindowEnd),
         ),
@@ -64,6 +65,7 @@ export async function listRenewalAlerts({
       .where(
         and(
           eq(memberPlans.status, "active"),
+          eq(members.status, "active"),
           lte(memberPlans.quotaRemaining, effectiveLowQuotaThreshold),
         ),
       )

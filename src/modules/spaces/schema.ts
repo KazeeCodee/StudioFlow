@@ -1,3 +1,4 @@
+import { FormFeedbackError } from "@/lib/form-action-state";
 import { z } from "zod";
 
 export const weekdayOptions = [
@@ -65,7 +66,7 @@ export function parseAvailabilityRulesField(value: FormDataEntryValue | null) {
       throw error;
     }
 
-    throw new Error("La disponibilidad enviada no es valida.");
+    throw new FormFeedbackError("La disponibilidad enviada no es valida.");
   }
 }
 

@@ -6,6 +6,19 @@ import {
 } from "@/services/notifications/email-templates";
 
 describe("renderMemberReminderEmail", () => {
+  it("preserva nombres como texto incluso en el correo HTML", () => {
+    const message = renderMemberReminderEmail({
+      memberName: "<b>Ana & Juan</b>",
+      planName: "Creator",
+      nextPaymentDueAt: new Date(),
+      quotaRemaining: 1,
+      reasons: ["low_quota"],
+      appUrl: "https://studioflow.invalid",
+    });
+    expect(message.html).toContain("&lt;b&gt;Ana &amp; Juan&lt;/b&gt;");
+    expect(message.text).toContain("<b>Ana & Juan</b>");
+  });
+
   it("menciona vencimiento y cupos cuando ambos aplican", () => {
     const result = renderMemberReminderEmail({
       memberName: "Ana Perez",

@@ -9,6 +9,8 @@ describe("buildSpaceWriteValues", () => {
       description: "Set para grabacion",
       imageUrl: "",
       capacity: null,
+      galleryUrls: [],
+      videoLinks: [],
       status: "active",
       hourlyQuotaCost: 2,
       minBookingHours: 1,

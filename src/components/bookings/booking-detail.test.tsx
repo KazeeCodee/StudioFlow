@@ -38,7 +38,7 @@ describe("BookingDetail", () => {
     expect(screen.getByText("Reserva #booking-1")).toBeInTheDocument();
     expect(screen.getByText("Ana Perez")).toBeInTheDocument();
     expect(screen.getByText("Sala Podcast")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /guardar reprogramacion/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /guardar reprogramación/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /cancelar reserva/i })).toBeInTheDocument();
     expect(screen.getByText("Reserva creada")).toBeInTheDocument();
     expect(screen.getByDisplayValue("2026-04-04T09:00")).toBeInTheDocument();

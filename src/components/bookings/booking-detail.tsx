@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/forms/action-form";
 import { formatStudioDateTime, formatStudioDateTimeInputValue } from "@/lib/datetime";
 import type { AppRole } from "@/modules/auth/types";
 import { cancelBookingAction, rescheduleBookingAction } from "@/modules/bookings/actions";
@@ -37,8 +38,8 @@ type BookingDetailData = {
 type BookingDetailProps = {
   role: AppRole;
   booking: BookingDetailData;
-  cancelAction?: (formData: FormData) => void | Promise<void>;
-  rescheduleAction?: (formData: FormData) => void | Promise<void>;
+  cancelAction?: React.ComponentProps<typeof ActionForm>["action"];
+  rescheduleAction?: React.ComponentProps<typeof ActionForm>["action"];
 };
 
 export function BookingDetail({
@@ -119,7 +120,7 @@ export function BookingDetail({
             <CardTitle>Reprogramar reserva</CardTitle>
           </CardHeader>
           <CardContent>
-            <form action={rescheduleAction} className="space-y-4">
+            <ActionForm action={rescheduleAction} className="space-y-4">
                 <input type="hidden" name="bookingId" value={booking.id} />
                 <input type="hidden" name="redirectTo" value={redirectTo} />
 
@@ -157,9 +158,9 @@ export function BookingDetail({
                 <p className="text-sm text-muted-foreground">{penaltyCopy}</p>
 
                 <Button type="submit" disabled={!canOperate}>
-                  Guardar reprogramacion
+                  Guardar reprogramación
                 </Button>
-              </form>
+              </ActionForm>
             </CardContent>
           </Card>
 
@@ -168,7 +169,7 @@ export function BookingDetail({
               <CardTitle>Cancelar reserva</CardTitle>
             </CardHeader>
             <CardContent>
-              <form action={cancelAction} className="space-y-4">
+              <ActionForm action={cancelAction} className="space-y-4">
                 <input type="hidden" name="bookingId" value={booking.id} />
                 <input type="hidden" name="redirectTo" value={redirectTo} />
 
@@ -177,7 +178,7 @@ export function BookingDetail({
                   <Textarea
                     id="cancel-reason"
                     name="reason"
-                    placeholder="Deja un motivo para auditoria y seguimiento..."
+                    placeholder="Dejá un motivo para auditoría y seguimiento..."
                     disabled={!canOperate}
                   />
                 </div>
@@ -186,7 +187,7 @@ export function BookingDetail({
                 <Button type="submit" variant="outline" disabled={!canOperate}>
                   Cancelar reserva
                 </Button>
-              </form>
+              </ActionForm>
             </CardContent>
           </Card>
         </div>

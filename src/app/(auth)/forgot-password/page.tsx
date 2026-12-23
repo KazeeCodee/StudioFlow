@@ -21,6 +21,7 @@ const statusMessages: Record<string, { title: string; description: string }> = {
 };
 
 const errorMessages: Record<string, { title: string; description: string }> = {
+  invalid_email: { title: "Email inválido", description: "Revisá la dirección e intentá de nuevo." },
   request_failed: {
     title: "No pudimos enviar el correo",
     description: "Probá de nuevo en unos minutos.",

@@ -21,12 +21,12 @@ const tx = {
   execute: vi.fn(),
   update: vi.fn(),
   insert: vi.fn(() => ({
-    values: (...args: unknown[]) => {
+    values: () => {
       if (tx.insert.mock.calls.length === 1) {
-        return insertValues(...args);
+        return insertValues();
       }
 
-      return insertNoReturnValues(...args);
+      return insertNoReturnValues();
     },
   })),
 };
@@ -71,6 +71,10 @@ describe("rescheduleBooking", () => {
       memberId: "member-1",
       memberProfileId: "profile-1",
       memberPlanId: "plan-1",
+      memberStatus: "active",
+      memberPlanStatus: "active",
+      planStartsAt: new Date("2026-04-01T00:00:00Z"),
+      planEndsAt: new Date("2026-05-01T00:00:00Z"),
       spaceId: "space-1",
       startsAt: new Date("2026-04-04T12:00:00Z"),
       endsAt: new Date("2026-04-04T14:00:00Z"),

@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/forms/action-form";
 import { formatStudioDateTime } from "@/lib/datetime";
 import {
   createSpaceBlockAction,
@@ -60,7 +61,7 @@ export function AdminSpaceDetail({ space }: AdminSpaceDetailProps) {
             <CardTitle>Bloqueos operativos</CardTitle>
           </CardHeader>
           <CardContent>
-            <form action={createSpaceBlockAction} className="space-y-4">
+            <ActionForm action={createSpaceBlockAction} className="space-y-4">
               <input type="hidden" name="spaceId" value={space.id} />
 
               <div className="space-y-2">
@@ -85,7 +86,7 @@ export function AdminSpaceDetail({ space }: AdminSpaceDetailProps) {
               </div>
 
               <Button type="submit">Guardar bloqueo</Button>
-            </form>
+            </ActionForm>
           </CardContent>
         </Card>
       </div>

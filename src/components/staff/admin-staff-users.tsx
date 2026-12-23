@@ -1,3 +1,6 @@
+import { ActionForm } from "@/components/forms/action-form";
+import { canAssignStaffRole } from "@/lib/permissions/guards";
+import type { AppRole } from "@/modules/auth/types";
 import { createStaffUserAction, updateStaffUserAction } from "@/modules/staff-users/actions";
 import type { listStaffUsers } from "@/modules/staff-users/queries";
 import { Button } from "@/components/ui/button";
@@ -10,20 +13,28 @@ type StaffUser = Awaited<ReturnType<typeof listStaffUsers>>[number];
 type AdminStaffUsersProps = {
   users: StaffUser[];
   currentUserId: string;
+  currentRole: AppRole;
 };
 
-export function AdminStaffUsers({ users, currentUserId }: AdminStaffUsersProps) {
+export function AdminStaffUsers({ users, currentUserId, currentRole }: AdminStaffUsersProps) {
+  const roleOptions = (["operator", "admin", "super_admin"] as const)
+    .filter((role) => canAssignStaffRole(currentRole, role))
+    .map((role) => (
+      <option key={role} value={role}>
+        {{ operator: "Operador", admin: "Administrador", super_admin: "Superadministrador" }[role]}
+      </option>
+    ));
   return (
     <div className="space-y-6">
       <Card className="rounded-[28px] border-border/70 shadow-sm">
         <CardHeader>
           <CardTitle>Alta de usuario interno</CardTitle>
           <CardDescription>
-            Creá cuentas de super admin, admin u operator con contraseña inicial definida por el staff.
+            Creá una cuenta con el rol y la contraseña inicial que correspondan.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form action={createStaffUserAction} className="grid gap-5 md:grid-cols-2">
+          <ActionForm action={createStaffUserAction} className="grid gap-5 md:grid-cols-2">
             <div className="space-y-2 md:col-span-2">
               <Label htmlFor="new-fullName">Nombre completo</Label>
               <Input id="new-fullName" name="fullName" placeholder="Ada Lovelace" required />
@@ -47,9 +58,7 @@ export function AdminStaffUsers({ users, currentUserId }: AdminStaffUsersProps) 
                 className="flex h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
                 defaultValue="operator"
               >
-                <option value="super_admin">Super admin</option>
-                <option value="admin">Admin</option>
-                <option value="operator">Operator</option>
+                {roleOptions}
               </select>
             </div>
 
@@ -75,12 +84,12 @@ export function AdminStaffUsers({ users, currentUserId }: AdminStaffUsersProps) 
             <div className="md:col-span-2">
               <Button type="submit">Crear usuario interno</Button>
             </div>
-          </form>
+          </ActionForm>
         </CardContent>
       </Card>
 
       <div className="grid gap-5 xl:grid-cols-2">
-        {users.map((user) => (
+        {users.filter((user) => user.id === currentUserId || canAssignStaffRole(currentRole, user.role)).map((user) => (
           <Card key={user.id} className="rounded-[28px] border-border/70 shadow-sm">
             <CardHeader>
               <CardTitle>{user.fullName}</CardTitle>
@@ -90,7 +99,7 @@ export function AdminStaffUsers({ users, currentUserId }: AdminStaffUsersProps) 
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <form action={updateStaffUserAction} className="grid gap-5">
+              <ActionForm action={updateStaffUserAction} className="grid gap-5">
                 <input type="hidden" name="userId" value={user.id} />
 
                 <div className="space-y-2">
@@ -103,6 +112,13 @@ export function AdminStaffUsers({ users, currentUserId }: AdminStaffUsersProps) 
                   <Input id={`phone-${user.id}`} name="phone" defaultValue={user.phone ?? ""} />
                 </div>
 
+                {user.id === currentUserId ? (
+                  <>
+                    <input type="hidden" name="role" value={user.role} />
+                    <input type="hidden" name="status" value="active" />
+                  </>
+                ) : (
+                <>
                 <div className="space-y-2">
                   <Label htmlFor={`role-${user.id}`}>Rol</Label>
                   <select
@@ -111,9 +127,7 @@ export function AdminStaffUsers({ users, currentUserId }: AdminStaffUsersProps) 
                     className="flex h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
                     defaultValue={user.role}
                   >
-                    <option value="super_admin">Super admin</option>
-                    <option value="admin">Admin</option>
-                    <option value="operator">Operator</option>
+                    {roleOptions}
                   </select>
                 </div>
 
@@ -131,6 +145,8 @@ export function AdminStaffUsers({ users, currentUserId }: AdminStaffUsersProps) 
                   </select>
                 </div>
 
+                </>
+                )}
                 <div className="space-y-2">
                   <Label htmlFor={`password-${user.id}`}>Nueva contraseña opcional</Label>
                   <Input
@@ -145,7 +161,7 @@ export function AdminStaffUsers({ users, currentUserId }: AdminStaffUsersProps) 
                 <Button type="submit" variant="outline">
                   Guardar cambios
                 </Button>
-              </form>
+              </ActionForm>
             </CardContent>
           </Card>
         ))}

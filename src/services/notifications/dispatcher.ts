@@ -86,7 +86,10 @@ async function recordNotificationDelivery({
       payload,
       status: "pending",
     })
+    .onConflictDoNothing({ target: notificationDeliveries.dedupeKey })
     .returning({ id: notificationDeliveries.id });
+
+  if (!delivery) return { status: "skipped" as const, reason: "duplicate" };
 
   return {
     status: "created" as const,

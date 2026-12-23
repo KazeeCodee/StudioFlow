@@ -1,3 +1,4 @@
+import { FormFeedbackError } from "@/lib/form-action-state";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getEnv } from "@/lib/env";
 import { slugify } from "@/lib/utils";
@@ -73,21 +74,21 @@ async function removeUploadedObject(
 
 function assertValidSpaceImage(file: File) {
   if (!allowedSpaceImageMimeTypes.has(file.type)) {
-    throw new Error("La imagen debe ser JPG, PNG, GIF o WEBP.");
+    throw new FormFeedbackError("La imagen debe ser JPG, PNG, GIF o WEBP.");
   }
 
   if (file.size === 0) {
-    throw new Error("La imagen no puede estar vacia.");
+    throw new FormFeedbackError("La imagen no puede estar vacia.");
   }
 
   if (file.size > MAX_SPACE_IMAGE_SIZE_BYTES) {
-    throw new Error("La imagen no puede superar los 5 MB.");
+    throw new FormFeedbackError("La imagen no puede superar los 5 MB.");
   }
 
   const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
 
   if (!allowedExtensionsByMimeType[file.type]?.has(extension)) {
-    throw new Error("La extension de la imagen no coincide con su tipo MIME.");
+    throw new FormFeedbackError("La extension de la imagen no coincide con su tipo MIME.");
   }
 }
 
@@ -151,7 +152,7 @@ export async function resolveSpaceImageUrl({
     });
 
   if (uploadError) {
-    throw new Error(uploadError.message ?? "No se pudo subir la imagen del espacio.");
+    throw new FormFeedbackError("No se pudo subir la imagen del espacio.");
   }
 
   await removeUploadedObject(adminClient, currentObjectPath);

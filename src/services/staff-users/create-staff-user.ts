@@ -1,3 +1,5 @@
+import { FormFeedbackError } from "@/lib/form-action-state";
+import { canAssignStaffRole } from "@/lib/permissions/guards";
 import { getDb } from "@/lib/db";
 import { auditLogs, profiles } from "@/lib/db/schema";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -8,6 +10,9 @@ export async function createStaffUser(
   input: StaffUserInput,
   actor: AuthenticatedProfile,
 ) {
+  if (!canAssignStaffRole(actor.role, input.role)) {
+    throw new FormFeedbackError("No tenés permisos para asignar ese rol.");
+  }
   const db = getDb();
   const adminClient = createSupabaseAdminClient();
 
@@ -21,7 +26,7 @@ export async function createStaffUser(
   });
 
   if (authResult.error || !authResult.data.user) {
-    throw new Error(authResult.error?.message ?? "No se pudo crear el usuario interno.");
+    throw new FormFeedbackError("No se pudo crear la cuenta. Verificá que el email esté disponible.");
   }
 
   try {
